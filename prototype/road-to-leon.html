@@ -33,10 +33,9 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:32px 36px 90px}
 .statvalue.cyan{color:var(--cyan)}.statvalue.purple{color:var(--purple)}.statvalue.yellow{color:var(--yellow)}
 .statfoot{font-size:12px;color:var(--muted)}
 .twocol{grid-template-columns:1.3fr 1fr;align-items:start}
-.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .scheduleitem{border-left:3px solid var(--cyan);padding:11px 13px;margin:8px 0;background:#1b2840;border-radius:0 11px 11px 0;display:flex;gap:14px;align-items:center}
 .scheduleitem.study{border-color:var(--purple)}.scheduleitem.meal{border-color:var(--yellow)}.scheduleitem.rest{border-color:var(--muted)}
-.time{font-weight:800;color:#e9f0ff;min-width:96px;font-size:13px}
+.time{font-weight:800;color:#e9f0ff;min-width:110px;font-size:13px}
 .itemtitle{font-weight:700;font-size:14px}
 .itemsub{color:var(--muted);font-size:12px;margin-top:3px}
 .btn{border:1px solid #34435b;color:#ecf4ff;background:#1a2940;border-radius:12px;padding:10px 14px;font-weight:700}
@@ -71,7 +70,7 @@ tr:last-child td{border-bottom:0}
 .bar .b{flex:1;background:linear-gradient(180deg,#56e4db,#2b7f8c);border-radius:6px 6px 0 0;min-height:4px;position:relative}
 .bar .b span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
 .barchart{padding-bottom:22px}
-@media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol,.three{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.shell{display:block}.side{display:none}main{padding:22px 15px 90px}.week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}}
 </style>
 </head>
@@ -90,6 +89,7 @@ const store={
   get(k,d){try{const v=localStorage.getItem('rtl_'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){localStorage.setItem('rtl_'+k,JSON.stringify(v))}
 };
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 
 const WEEK=[
  {d:'Ma',blocks:[['05:00','Opstaan'],['05:20-05:40','Ontbijt'],['06:00-08:00','Training'],['08:30-16:00','Studie / taken','study'],['16:30-17:15','Dryland'],['17:15-19:00','Training'],['Direct na training','Avondeten','meal'],['21:00-21:30','Slapen','rest']]},
@@ -105,20 +105,20 @@ const MEALS=[
  {n:'Ontbijt: 2 petit suisse + granola/cornflakes',k:420,p:22},
  {n:'Klein ontbijt: pain perdu + koffie',k:550,p:14},
  {n:'Middag: bord vlees + groenten + féculants (vol)',k:850,p:45},
- {n:'Pre-training: bord vlees + groenten + féculants (minder vol)',k:600,p:32},
+ {n:'Pre-training: bord (minder vol)',k:600,p:32},
  {n:'Avondeten: goed gevuld bord',k:950,p:48},
  {n:'Extra snack: shake / noten / yoghurt',k:350,p:18}
 ];
 
 const PRS=[
- {e:'50m vrije slag',lc:'24.74',sc:'24.04'},{e:'100m vrije slag',lc:'53.88',sc:'53.58'},
- {e:'200m vrije slag',lc:'2:00.05',sc:'2:00.20'},{e:'400m vrije slag',lc:'4:13.52',sc:'4:11.89'},
- {e:'800m vrije slag',lc:'8:58.60',sc:'8:47.14'},{e:'1500m vrije slag',lc:'16:57.19',sc:'16:35.38'},
- {e:'50m rugslag',lc:'30.41',sc:'28.76'},{e:'100m rugslag',lc:'1:06.90',sc:'1:02.61'},
- {e:'50m schoolslag',lc:'29.86',sc:'28.92'},{e:'100m schoolslag',lc:'1:04.96',sc:'1:02.98'},
- {e:'200m schoolslag',lc:'2:19.30',sc:'2:15.04'},{e:'50m vlinderslag',lc:'27.59',sc:'26.54'},
- {e:'100m vlinderslag',lc:'1:02.62',sc:'1:02.22'},{e:'200m wisselslag',lc:'2:11.52',sc:'2:08.38'},
- {e:'400m wisselslag',lc:'4:35.24',sc:'4:30.91'}
+ ['50m vrije slag','24.74','24.04'],['100m vrije slag','53.88','53.58'],
+ ['200m vrije slag','2:00.05','2:00.20'],['400m vrije slag','4:13.52','4:11.89'],
+ ['800m vrije slag','8:58.60','8:47.14'],['1500m vrije slag','16:57.19','16:35.38'],
+ ['50m rugslag','30.41','28.76'],['100m rugslag','1:06.90','1:02.61'],
+ ['50m schoolslag','29.86','28.92'],['100m schoolslag','1:04.96','1:02.98'],
+ ['200m schoolslag','2:19.30','2:15.04'],['50m vlinderslag','27.59','26.54'],
+ ['100m vlinderslag','1:02.62','1:02.22'],['200m wisselslag','2:11.52','2:08.38'],
+ ['400m wisselslag','4:35.24','4:30.91']
 ];
 
 const PACES={
@@ -130,122 +130,178 @@ const PACES={
 
 const STRENGTH={
  'Ma / Vr — Dryland (16:30, 45 min)':[
-  ['Plank', '3 x 45 sec'],['Side plank', '3 x 30 sec per kant'],['Dead bug', '3 x 10 per kant'],
-  ['Rotator cuff met licht gewicht', '3 x 15 per arm'],['Hip bridge', '3 x 15'],[' Superman hold', '3 x 20 sec'],
-  ['Enkelmobiliteit + kuit stretch', '5 min']],
+  ['Plank','3 x 45 sec'],['Side plank','3 x 30 sec per kant'],['Dead bug','3 x 10 per kant'],
+  ['Rotator cuff met licht gewicht','3 x 15 per arm'],['Hip bridge','3 x 15'],['Superman hold','3 x 20 sec'],
+  ['Enkelmobiliteit + kuit stretch','5 min']],
  'Wo — Kracht (18:00, 90 min)':[
-  ['Goblet squat (dumbbell)', '4 x 10'],['Dumbbell bench press (bench)', '4 x 8-10'],
-  ['One-arm dumbbell row', '4 x 10 per arm'],['Barbell Romanian deadlift', '4 x 8'],
-  ['Dumbbell shoulder press', '3 x 10'],['Face pull / band pull-apart', '3 x 15'],['Core circuit', '10 min']],
+  ['Goblet squat (dumbbell)','4 x 10'],['Dumbbell bench press (bench)','4 x 8-10'],
+  ['One-arm dumbbell row','4 x 10 per arm'],['Barbell Romanian deadlift','4 x 8'],
+  ['Dumbbell shoulder press','3 x 10'],['Face pull / band pull-apart','3 x 15'],['Core circuit','10 min']],
  'Za — Kracht (08:30, 90 min, Meerhout)':[
-  ['Barbell back squat (lichte bench-setup)', '4 x 8'],['Barbell bench press', '4 x 8'],
-  ['Barbell row', '4 x 10'],['Dumbbell Bulgarian split squat', '3 x 10 per been'],
-  ['Dumbbell Romanian deadlift', '3 x 10'],['Plank variant', '3 x 45 sec']]
+  ['Barbell back squat','4 x 8'],['Barbell bench press','4 x 8'],
+  ['Barbell row','4 x 10'],['Dumbbell Bulgarian split squat','3 x 10 per been'],
+  ['Dumbbell Romanian deadlift','3 x 10'],['Plank variant','3 x 45 sec']]
 };
 
+function blocksHtml(blocks){
+  return blocks.map(function(b){
+    return '<div class="scheduleitem '+(b[2]||'')+'"><div class="time">'+esc(b[0])+'</div><div><div class="itemtitle">'+esc(b[1])+'</div></div></div>';
+  }).join('');
+}
+function weights(){return store.get('weights',[{d:'2026-11-30',w:65}])}
+function weightBars(){
+  return weights().slice(-10).map(function(x){
+    return '<div class="b" style="height:'+Math.max(4,(x.w-60)*22)+'px"><span>'+x.w+'</span></div>';
+  }).join('');
+}
+function head(eyebrow,title,sub){
+  return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>';
+}
+
 const routes={
- dashboard:()=>{
-  const w=store.get('weights',[{d:'2026-11-30',w:65}]);
-  const last=w[w.length-1];
-  const today=new Date().getDay(); // 0=zo
-  const day=WEEK[(today+6)%7];
-  return `<div class="head"><div class="eyebrow">Road to Leon &middot; prototype</div><h1>Dag ${day.d} — let's go 🏊</h1>
-  <p class="muted">1m83 &middot; ${last.w} kg &middot; doel 72 kg &middot; BRABO kernploeg &middot; lactaattest 30/10/2026</p></div>
-  <div class="grid metrics">
-   <div class="card"><div class="statlabel">Gewicht</div><div class="statvalue cyan">${last.w} kg</div><div class="statfoot">doel: 72 kg (+7 kg spiermassa)</div></div>
-   <div class="card"><div class="statlabel">Eetdoel vandaag</div><div class="statvalue purple">~4000 kcal</div><div class="statfoot">~130 g eiwit &middot; 5 eetmomenten</div></div>
-   <div class="card"><div class="statlabel">Training vandaag</div><div class="statvalue yellow">${day.blocks.filter(b=>/training|kracht|dryland/i.test(b[1])).length} sessies</div><div class="statfoot">${day.blocks.filter(b=>/training/i.test(b[1])).map(b=>b[0]).join(' & ')||'rust'}</div></div>
-   <div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>
-  </div>
-  <div class="grid twocol">
-   <div class="card"><h2>Vandaag</h2>${day.blocks.map(b=>`<div class="scheduleitem ${b[2]||''}"><div class="time">${b[0]}</div><div><div class="itemtitle">${b[1]}</div></div></div>`).join('')}</div>
-   <div class="card"><h2>Gewichtsverloop</h2><div class="bar barchart">${w.slice(-10).map(x=>`<div class="b" style="height:${Math.max(4,(x.w-60)*22)}px"><span>${x.w}</span></div>`).join('')}</div>
-   <p class="muted" style="font-size:12px">Voeg gewicht toe bij Voeding. Doel: gestaag +0,25-0,5 kg/week.</p></div>
-  </div>`;
+ dashboard:function(){
+  const w=weights(), last=w[w.length-1];
+  const day=WEEK[(new Date().getDay()+6)%7];
+  const sessies=day.blocks.filter(function(b){return /training|kracht|dryland/i.test(b[1])});
+  const zwem=day.blocks.filter(function(b){return /training/i.test(b[1])}).map(function(b){return b[0]}).join(' & ')||'rust';
+  return head('Road to Leon · prototype','Dag '+day.d+' — let\'s go','1m83 · '+last.w+' kg · doel 72 kg · BRABO kernploeg · lactaattest 30/10/2026')
+  +'<div class="grid metrics">'
+  +'<div class="card"><div class="statlabel">Gewicht</div><div class="statvalue cyan">'+last.w+' kg</div><div class="statfoot">doel: 72 kg (+7 kg spiermassa)</div></div>'
+  +'<div class="card"><div class="statlabel">Eetdoel vandaag</div><div class="statvalue purple">~4000 kcal</div><div class="statfoot">~130 g eiwit · 5 eetmomenten</div></div>'
+  +'<div class="card"><div class="statlabel">Training vandaag</div><div class="statvalue yellow">'+sessies.length+' sessies</div><div class="statfoot">'+esc(zwem)+'</div></div>'
+  +'<div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>'
+  +'</div><div class="grid twocol">'
+  +'<div class="card"><h2>Vandaag</h2>'+blocksHtml(day.blocks)+'</div>'
+  +'<div class="card"><h2>Gewichtsverloop</h2><div class="bar barchart">'+weightBars()+'</div><p class="muted" style="font-size:12px">Voeg gewicht toe bij Voeding. Doel: gestaag +0,25-0,5 kg/week.</p></div>'
+  +'</div>';
  },
- week:()=>`<div class="head"><div class="eyebrow">Weekplanning</div><h1>Mijn week</h1><p class="muted">Ma-za in Antwerpen (appartement), za namiddag-zondag in Meerhout</p></div>
-  <div class="week">${WEEK.map((d,i)=>{const t=new Date().getDay();const isT=(t+6)%7===i;return `<div class="day ${isT?'today':''}"><small>${d.d}</small><strong>${d.blocks.filter(b=>/training/i.test(b[1])).length}x</strong><small>zwem</small><div class="dot ${d.blocks.some(b=>/training|kracht|dryland/i.test(b[1]))?'filled':''}"></div></div>`}).join('')}</div>
-  <div class="grid twocol" style="margin-top:16px">${WEEK.map(d=>`<div class="card"><h2>${d.d}</h2>${d.blocks.map(b=>`<div class="scheduleitem ${b[2]||''}"><div class="time">${b[0]}</div><div><div class="itemtitle">${b[1]}</div></div></div>`).join('')}</div>`).join('')}</div>`
+ week:function(){
+  const todayIdx=(new Date().getDay()+6)%7;
+  const cells=WEEK.map(function(d,i){
+    const isT=i===todayIdx;
+    const swim=d.blocks.filter(function(b){return /training/i.test(b[1])}).length;
+    const act=d.blocks.some(function(b){return /training|kracht|dryland/i.test(b[1])});
+    return '<div class="day '+(isT?'today':'')+'"><small>'+d.d+'</small><strong>'+swim+'x</strong><small>zwem</small><div class="dot '+(act?'filled':'')+'"></div></div>';
+  }).join('');
+  const cards=WEEK.map(function(d){
+    return '<div class="card"><h2>'+d.d+'</h2>'+blocksHtml(d.blocks)+'</div>';
+  }).join('');
+  return head('Weekplanning','Mijn week','Ma-za in Antwerpen (appartement), za namiddag-zondag in Meerhout')
+  +'<div class="week">'+cells+'</div><div class="grid twocol" style="margin-top:16px">'+cards+'</div>';
  },
- voeding:()=>{
-  const log=store.get('meals',{});
+ voeding:function(){
   const today=new Date().toISOString().slice(0,10);
+  const log=store.get('meals',{});
   const todays=log[today]||[];
-  const kcal=todays.reduce((a,m)=>a+MEALS[m].k,0), prot=todays.reduce((a,m)=>a+MEALS[m].p,0);
-  return `<div class="head"><div class="eyebrow">Voeding & gewicht</div><h1>Eten om sterker te worden</h1><p class="muted">Doel: van 65 kg naar 72 kg — meer eten rond elke training</p></div>
-  <div class="grid metrics">
-   <div class="card"><div class="statlabel">Vandaag gegeten</div><div class="statvalue cyan">${kcal} kcal</div><div class="statfoot">doel ~4000 kcal</div><div class="progress"><div style="width:${Math.min(100,kcal/40)}%"></div></div></div>
-   <div class="card"><div class="statlabel">Eiwit vandaag</div><div class="statvalue purple">${prot} g</div><div class="statfoot">doel ~130 g</div><div class="progress"><div style="width:${Math.min(100,prot/1.3)}%"></div></div></div>
-   <div class="card"><div class="statlabel">Gewicht nu</div><div class="statvalue yellow">${(store.get('weights',[{w:65}])).slice(-1)[0].w} kg</div><div class="statfoot">doel 72 kg</div></div>
-   <div class="card"><div class="statlabel">Slaap gisteren</div><div class="statvalue">21:30</div><div class="statfoot">doel: voor 21:30 in bed</div></div>
-  </div>
-  <div class="grid twocol">
-   <div class="card"><h2>Maaltijden loggen — ${today}</h2>
-   ${MEALS.map((m,i)=>`<div class="task ${todays.includes(i)?'done':''}"><input type="checkbox" data-meal="${i}" ${todays.includes(i)?'checked':''}><div><div class="itemtitle">${m.n}</div><div class="itemsub">${m.k} kcal &middot; ${m.p} g eiwit</div></div></div>`).join('')}
-   <p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>
-   <div class="card"><h2>Gewicht toevoegen</h2>
-   <div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="${today}"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" value="65"></div></div>
-   <button class="btn primary" id="wadd">Bewaren</button>
-   <div class="bar barchart" style="margin-top:16px">${store.get('weights',[{d:'2026-11-30',w:65}]).slice(-10).map(x=>`<div class="b" style="height:${Math.max(4,(x.w-60)*22)}px"><span>${x.w}</span></div>`).join('')}</div></div>
-  </div>`;
+  const kcal=todays.reduce(function(a,m){return a+MEALS[m].k},0);
+  const prot=todays.reduce(function(a,m){return a+MEALS[m].p},0);
+  const lastW=weights().slice(-1)[0].w;
+  const mealRows=MEALS.map(function(m,i){
+    return '<div class="task '+(todays.indexOf(i)>=0?'done':'')+'"><input type="checkbox" data-meal="'+i+'" '+(todays.indexOf(i)>=0?'checked':'')+'><div><div class="itemtitle">'+esc(m.n)+'</div><div class="itemsub">'+m.k+' kcal · '+m.p+' g eiwit</div></div></div>';
+  }).join('');
+  return head('Voeding & gewicht','Eten om sterker te worden','Doel: van 65 kg naar 72 kg — meer eten rond elke training')
+  +'<div class="grid metrics">'
+  +'<div class="card"><div class="statlabel">Vandaag gegeten</div><div class="statvalue cyan">'+kcal+' kcal</div><div class="statfoot">doel ~4000 kcal</div><div class="progress"><div style="width:'+Math.min(100,kcal/40)+'%"></div></div></div>'
+  +'<div class="card"><div class="statlabel">Eiwit vandaag</div><div class="statvalue purple">'+prot+' g</div><div class="statfoot">doel ~130 g</div><div class="progress"><div style="width:'+Math.min(100,prot/1.3)+'%"></div></div></div>'
+  +'<div class="card"><div class="statlabel">Gewicht nu</div><div class="statvalue yellow">'+lastW+' kg</div><div class="statfoot">doel 72 kg</div></div>'
+  +'<div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>'
+  +'</div><div class="grid twocol">'
+  +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+'<p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
+  +'<div class="card"><h2>Gewicht toevoegen</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="'+today+'"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" value="65"></div></div><button class="btn primary" id="wadd">Bewaren</button><div class="bar barchart" style="margin-top:16px">'+weightBars()+'</div></div>'
+  +'</div>';
  },
- kracht:()=>{
+ kracht:function(){
   const done=store.get('strength',{});
-  return `<div class="head"><div class="eyebrow">Kracht & dryland</div><h1>Sterker uit het water</h1><p class="muted">Aanpasbare dumbbells (appartement) + bench & barbell (Meerhout) — meer dan de 2x van de groep</p></div>
-  <div class="grid">${Object.entries(STRENGTH).map(([day,exs])=>`<div class="card"><h2>${day}</h2>${exs.map((e,i)=>`<div class="task ${done[day+':'+i]?'done':''}"><input type="checkbox" data-s="${day}:${i}" ${done[day+':'+i]?'checked':''}><div><div class="itemtitle">${e[0]}</div><div class="itemsub">${e[1]}</div></div></div>`).join('')}</div>`).join('')}</div>`;
+  const cards=Object.keys(STRENGTH).map(function(day){
+    const rows=STRENGTH[day].map(function(e,i){
+      const key=day+':'+i;
+      return '<div class="task '+(done[key]?'done':'')+'"><input type="checkbox" data-s="'+esc(key)+'" '+(done[key]?'checked':'')+'><div><div class="itemtitle">'+esc(e[0])+'</div><div class="itemsub">'+esc(e[1])+'</div></div></div>';
+    }).join('');
+    return '<div class="card"><h2>'+esc(day)+'</h2>'+rows+'</div>';
+  }).join('');
+  return head('Kracht & dryland','Sterker uit het water','Aanpasbare dumbbells (appartement) + bench & barbell (Meerhout) — meer dan de 2x van de groep')
+  +'<div class="grid">'+cards+'</div>';
  },
- tijden:()=>`<div class="head"><div class="eyebrow">Wedstrijdtimes</div><h1>Mijn pbest's</h1><p class="muted">Bron: swimrankings, dec 2026 — elk seizoen sneller dan vorig seizoen</p></div>
-  <div class="card"><table><tr><th>Nummer</th><th>50m bad (LC)</th><th>25m bad (SC)</th></tr>${PRS.map(p=>`<tr><td>${p.e}</td><td><strong style="color:var(--cyan)">${p.lc}</strong></td><td>${p.sc}</td></tr>`).join('')}</table></div>`
+ tijden:function(){
+  const rows=PRS.map(function(p){
+    return '<tr><td>'+esc(p[0])+'</td><td><strong style="color:var(--cyan)">'+esc(p[1])+'</strong></td><td>'+esc(p[2])+'</td></tr>';
+  }).join('');
+  return head('Wedstrijdtimes','Mijn pbest\'s','Bron: swimrankings, dec 2026 — elk seizoen sneller dan vorig seizoen')
+  +'<div class="card"><table><tr><th>Nummer</th><th>50m bad (LC)</th><th>25m bad (SC)</th></tr>'+rows+'</table></div>';
  },
- lactaat:()=>{
+ lactaat:function(){
   const dists=Object.keys(PACES);
-  return `<div class="head"><div class="eyebrow">Lactaattest 30/10/2026</div><h1>Trainingszones & paces</h1><p class="muted">VO2max 79,6 &middot; VLamax 0,73 &middot; 50m bad &middot; zones op basis van lactaat (mmol/l)</p></div>
-  <div class="grid twocol">
-   <div class="card"><h2>Pace-calculator (vrije slag)</h2>
-    <div class="inputrow" style="grid-template-columns:1fr 1fr">
-     <div class="field">Afstand<select id="pd">${dists.map(d=>`<option>${d}</option>`).join('')}</select></div>
-     <div class="field">Rust<select id="pr"><option>R10s</option><option>R30s</option></select></div>
-    </div>
-    <div class="zonegrid">${[1,2,3,4,5,6].map(z=>`<button class="zonebtn ${z===3?'active':''}" data-z="${z}">La${z}</button>`).join('')}</div>
-    <div class="bigpace" id="paceOut">${PACES['100m'].R10[2]}</div>
-    <p class="muted" style="font-size:12px" id="paceNote">La3 = drempelzone,bv. 4:28,0 op 400m</p>
-   </div>
-   <div class="card"><h2>Alle paces</h2><table id="paceTable"><tr><th>Zone</th><th>100m R10</th><th>200m R10</th><th>400m R10</th><th>Cont/100m</th></tr>
-   ${[0,1,2,3,4,5].map(z=>`<tr><td><span class="pill">La${z+1}</span></td><td>${PACES['100m'].R10[z]}</td><td>${PACES['200m'].R10[z]}</td><td>${PACES['400m'].R10[z]}</td><td>${PACES['Continu /100m'].R10[z]}</td></tr>`).join('')}</table></div>
-  </div>`;
+  const distOpts=dists.map(function(d){return '<option>'+esc(d)+'</option>'}).join('');
+  const zones=[1,2,3,4,5,6].map(function(z){
+    return '<button class="zonebtn '+(z===3?'active':'')+'" data-z="'+z+'">La'+z+'</button>';
+  }).join('');
+  const tableRows=[0,1,2,3,4,5].map(function(z){
+    return '<tr><td><span class="pill">La'+(z+1)+'</span></td><td>'+PACES['100m'].R10[z]+'</td><td>'+PACES['200m'].R10[z]+'</td><td>'+PACES['400m'].R10[z]+'</td><td>'+PACES['Continu /100m'].R10[z]+'</td></tr>';
+  }).join('');
+  return head('Lactaattest 30/10/2026','Trainingszones & paces','VO2max 79,6 · VLamax 0,73 · 50m bad · zones op basis van lactaat (mmol/l)')
+  +'<div class="grid twocol"><div class="card"><h2>Pace-calculator (vrije slag)</h2>'
+  +'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Afstand<select id="pd">'+distOpts+'</select></div><div class="field">Rust<select id="pr"><option>R10s</option><option>R30s</option></select></div></div>'
+  +'<div class="zonegrid">'+zones+'</div>'
+  +'<div class="bigpace" id="paceOut">'+PACES['100m'].R10[2]+'</div>'
+  +'<p class="muted" style="font-size:12px">La3 = drempelzone, bv. 4:28,0 op 400m</p></div>'
+  +'<div class="card"><h2>Alle paces</h2><table><tr><th>Zone</th><th>100m R10</th><th>200m R10</th><th>400m R10</th><th>Cont/100m</th></tr>'+tableRows+'</table></div></div>';
  }
 };
 
 const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat']];
 let current='dashboard';
-function render(){
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.r===current));
-  $('#main').innerHTML=routes[current]();
-  bind();
-}
 function bind(){
   if(current==='voeding'){
-    document.querySelectorAll('[data-meal]').forEach(c=>c.onchange=()=>{
-      const today=new Date().toISOString().slice(0,10);
-      const log=store.get('meals',{});const t=log[today]||[];
-      const i=+c.dataset.meal;
-      log[today]=c.checked?t.includes(i)?t:t.concat(i):t.filter(x=>x!==i);
-      store.set('meals',log);render();
+    document.querySelectorAll('[data-meal]').forEach(function(c){
+      c.onchange=function(){
+        const today=new Date().toISOString().slice(0,10);
+        const log=store.get('meals',{});
+        const t=log[today]||[];
+        const i=+c.dataset.meal;
+        log[today]=c.checked?(t.indexOf(i)>=0?t:t.concat(i)):t.filter(function(x){return x!==i});
+        store.set('meals',log);render();
+      };
     });
-    $('#wadd').onclick=()=>{const w=store.get('weights',[]);w.push({d:$('#wd').value,w:parseFloat($('#wv').value)});store.set('weights',w);render();};
+    document.getElementById('wadd').onclick=function(){
+      const w=weights();
+      w.push({d:document.getElementById('wd').value,w:parseFloat(document.getElementById('wv').value)});
+      store.set('weights',w);render();
+    };
   }
   if(current==='kracht'){
-    document.querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{const d=store.get('strength',{});d[c.dataset.s]=c.checked;store.set('strength',d);render();});
+    document.querySelectorAll('[data-s]').forEach(function(c){
+      c.onchange=function(){
+        const d=store.get('strength',{});
+        d[c.dataset.s]=c.checked;store.set('strength',d);render();
+      };
+    });
   }
   if(current==='lactaat'){
-    const upd=()=>{const z=+$('.zonebtn.active').dataset.z-1;$('#paceOut').textContent=PACES[$('#pd').value][$('#pr').value][z];};
-    document.querySelectorAll('.zonebtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.zonebtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');upd();});
-    $('#pd').onchange=upd;$('#pr').onchange=upd;
+    const upd=function(){
+      const z=+$('.zonebtn.active').dataset.z-1;
+      document.getElementById('paceOut').textContent=PACES[document.getElementById('pd').value][document.getElementById('pr').value][z];
+    };
+    document.querySelectorAll('.zonebtn').forEach(function(b){
+      b.onclick=function(){
+        document.querySelectorAll('.zonebtn').forEach(function(x){x.classList.remove('active')});
+        b.classList.add('active');upd();
+      };
+    });
+    document.getElementById('pd').onchange=upd;
+    document.getElementById('pr').onchange=upd;
   }
 }
-NAV.forEach(([r,ico,label])=>{
-  const b=document.createElement('button');b.dataset.r=r;b.innerHTML=`<span class="ico">${ico}</span>${label}`;
-  b.onclick=()=>{current=r;render();};$('#nav').appendChild(b);
+function render(){
+  document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
+  document.getElementById('main').innerHTML=routes[current]();
+  bind();
+}
+NAV.forEach(function(item){
+  const b=document.createElement('button');
+  b.dataset.r=item[0];
+  b.innerHTML='<span class="ico">'+item[1]+'</span>'+item[2];
+  b.onclick=function(){current=item[0];render()};
+  document.getElementById('nav').appendChild(b);
 });
 render();
 </script>
