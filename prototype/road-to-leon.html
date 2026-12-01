@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1020">
-<title>Road To Leon — prototype</title>
+<title>Road To Leon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Road To Leon">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <style>
 :root{font-family:'DM Sans',system-ui,sans-serif;color:#e8edfb;background:#080d19;--bg:#080d19;--panel:#111a2c;--sub:#18233a;--line:#29344b;--muted:#92a1be;--cyan:#56e4db;--purple:#a598ff;--yellow:#ffcc78;--red:#ff8e9d}
 *{box-sizing:border-box}body{margin:0;min-height:100vh}
@@ -71,7 +78,8 @@ tr:last-child td{border-bottom:0}
 .bar .b span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
 .barchart{padding-bottom:22px}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:700px){.shell{display:block}.side{display:none}main{padding:22px 15px 90px}.week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}}
+.mobileNav{display:none}
+@media(max-width:700px){.shell{display:block}.side{display:none}main{padding:22px 15px 110px}.week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}.mobileNav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;gap:2px;background:#101a2c;border-top:1px solid #34425a;padding:8px 4px max(8px,env(safe-area-inset-bottom));z-index:5}.mobileNav button{min-width:0;flex:1;background:none;border:0;color:#9aacc6;font-size:9px;display:grid;gap:3px;justify-items:center;font-weight:700}.mobileNav button.active{color:var(--cyan)}.mobileNav span{font-size:19px}}
 </style>
 </head>
 <body>
@@ -83,6 +91,7 @@ tr:last-child td{border-bottom:0}
   </aside>
   <main id="main"></main>
 </div>
+<nav id="mobileNav" class="mobileNav"></nav>
 <script>
 const $=s=>document.querySelector(s);
 const store={
@@ -314,6 +323,7 @@ function bind(){
 }
 function render(){
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
+  document.querySelectorAll('#mobileNav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
   document.getElementById('main').innerHTML=routes[current]();
   bind();
 }
@@ -323,6 +333,11 @@ NAV.forEach(function(item){
   b.innerHTML='<span class="ico">'+item[1]+'</span>'+item[2];
   b.onclick=function(){current=item[0];render()};
   document.getElementById('nav').appendChild(b);
+  const m=document.createElement('button');
+  m.dataset.r=item[0];
+  m.innerHTML='<span>'+item[1]+'</span>'+item[2];
+  m.onclick=function(){current=item[0];render();window.scrollTo(0,0)};
+  document.getElementById('mobileNav').appendChild(m);
 });
 render();
 </script>
