@@ -129,18 +129,32 @@ const PACES={
 };
 
 const STRENGTH={
- 'Ma / Vr — Dryland (16:30, 45 min)':[
+ 'Ma / Vr — Dryland (16:30, 45 min)':{vast:[
   ['Plank','3 x 45 sec'],['Side plank','3 x 30 sec per kant'],['Dead bug','3 x 10 per kant'],
   ['Rotator cuff met licht gewicht','3 x 15 per arm'],['Hip bridge','3 x 15'],['Superman hold','3 x 20 sec'],
-  ['Enkelmobiliteit + kuit stretch','5 min']],
- 'Wo — Kracht (18:00, 90 min)':[
-  ['Goblet squat (dumbbell)','4 x 10'],['Dumbbell bench press (bench)','4 x 8-10'],
-  ['One-arm dumbbell row','4 x 10 per arm'],['Barbell Romanian deadlift','4 x 8'],
-  ['Dumbbell shoulder press','3 x 10'],['Face pull / band pull-apart','3 x 15'],['Core circuit','10 min']],
- 'Za — Kracht (08:30, 90 min, Meerhout)':[
-  ['Barbell back squat','4 x 8'],['Barbell bench press','4 x 8'],
-  ['Barbell row','4 x 10'],['Dumbbell Bulgarian split squat','3 x 10 per been'],
-  ['Dumbbell Romanian deadlift','3 x 10'],['Plank variant','3 x 45 sec']]
+  ['Enkelmobiliteit + kuit stretch','5 min']],groen:[]},
+ 'Wo — Kracht (18:00, TRAINING 1)':{vast:[
+  ['Back extension, hoogste punt 1 min aanhouden','2 x 1 min'],
+  ['Bench small','8 x 5'],
+  ['Optrekken + 1 toes-to-bar','4 x 5'],
+  ['Hex-bar, 1 voet voor','4 x 8L+8R']],groen:[
+  ['Pull-overs (lig of schuine bank)','5 x 8'],
+  ['Mil. press','5 x 8'],
+  ['1-arm lat pulldown','4 x 8L+8R'],
+  ['1-arm rowing met halters (rug recht)','4 x 8L+8R'],
+  ['Leg curl 1 been','4 x 8L+8R']],
+ },
+ 'Za — Kracht (08:30, TRAINING 2, Meerhout)':{vast:[
+  ['Franse WC','2 x 1 min'],
+  ['Bench','8 x 5'],
+  ['Banktrekken','8 x 5'],
+  ['Touwklimmen zonder voeten (start in zit)','3 x 1']],groen:[
+  ['BSQ (back squat)','4 x 8'],
+  ['1-arm rowing op toestel + meedraaien op het einde','4 x 8L+8R'],
+  ['Triceps EZ-bar (ellebogen stil, naar voorhoofd)','4 x 8'],
+  ['1-arm straight arm pushdown','4 x 8L+8R'],
+  ['Leg press 1 been','4 x 8']]
+ }
 };
 
 function blocksHtml(blocks){
@@ -212,14 +226,21 @@ const routes={
  },
  kracht:function(){
   const done=store.get('strength',{});
-  const cards=Object.keys(STRENGTH).map(function(day){
-    const rows=STRENGTH[day].map(function(e,i){
-      const key=day+':'+i;
+  function rows(list,prefix){
+    return list.map(function(e,i){
+      const key=prefix+':'+i;
       return '<div class="task '+(done[key]?'done':'')+'"><input type="checkbox" data-s="'+esc(key)+'" '+(done[key]?'checked':'')+'><div><div class="itemtitle">'+esc(e[0])+'</div><div class="itemsub">'+esc(e[1])+'</div></div></div>';
     }).join('');
-    return '<div class="card"><h2>'+esc(day)+'</h2>'+rows+'</div>';
+  }
+  const cards=Object.keys(STRENGTH).map(function(day){
+    const s=STRENGTH[day];
+    let inner=rows(s.vast,day+'|vast');
+    if(s.groen.length){
+      inner+='<p class="muted" style="font-size:12px;margin:14px 0 4px;font-weight:700">Groene oefeningen — kies er 3-4:</p>'+rows(s.groen,day+'|groen');
+    }
+    return '<div class="card"><h2>'+esc(day)+'</h2>'+inner+'</div>';
   }).join('');
-  return head('Kracht & dryland','Sterker uit het water','Aanpasbare dumbbells (appartement) + bench & barbell (Meerhout) — meer dan de 2x van de groep')
+  return head('Kracht & dryland','Sterker uit het water','Witte oefeningen = allemaal doen · groene = kies 3-4 · meer dan de 2x van de groep')
   +'<div class="grid">'+cards+'</div>';
  },
  tijden:function(){
@@ -240,7 +261,7 @@ const routes={
   }).join('');
   return head('Lactaattest 30/10/2026','Trainingszones & paces','VO2max 79,6 · VLamax 0,73 · 50m bad · zones op basis van lactaat (mmol/l)')
   +'<div class="grid twocol"><div class="card"><h2>Pace-calculator (vrije slag)</h2>'
-  +'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Afstand<select id="pd">'+distOpts+'</select></div><div class="field">Rust<select id="pr"><option>R10s</option><option>R30s</option></select></div></div>'
+  +'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Afstand<select id="pd">'+distOpts+'</select></div><div class="field">Rust<select id="pr"><option value="R10">R10s</option><option value="R30">R30s</option></select></div></div>'
   +'<div class="zonegrid">'+zones+'</div>'
   +'<div class="bigpace" id="paceOut">'+PACES['100m'].R10[2]+'</div>'
   +'<p class="muted" style="font-size:12px">La3 = drempelzone, bv. 4:28,0 op 400m</p></div>'
