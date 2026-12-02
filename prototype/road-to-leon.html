@@ -329,12 +329,12 @@ const routes={
  },
  tijden:function(){
   const prs=curPrs();
-  const rows=prs.length?prs.map(function(p,i){
-    return '<div class="rowitem" style="padding:12px 0;border-bottom:1px solid #2a3650;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>'+esc(p[0])+'</b></div><div><span class="pill">50m: <b style="color:var(--cyan)">'+esc(p[1])+'</b></span> <span class="pill"></span> <button class=\"btn\" data-prdel=\"'+i+'\" style=\"padding:4px 9px;margin-left:8px\">✕</button></div></div>';
-  }).join(''):'<div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen pbests voor '+esc(profName())+'. Voeg ze hier later toe.</div>';
+  const rows=prs.length?'<table><tr><th style="text-align:left">Nummer</th><th>50m bad (LC)</th><th>25m bad (SC)</th><th></th></tr>'+prs.map(function(p,i){
+    return '<tr><td style="text-align:left"><b>'+esc(p[0])+'</b></td><td style="color:var(--cyan);font-weight:800">'+esc(p[1])+'</td><td>'+esc(p[2])+'</td><td><button class="btn" data-prdel="'+i+'" style="padding:4px 10px">\u2715</button></td></tr>';
+  }).join('')+'</table>':'<div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen pbests voor '+esc(profName())+'. Voeg ze hieronder toe.</div>';
   return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Voeg je tijden toe of verwijder ze per profiel')
   +'<div class="card"><h2>Pbest toevoegen</h2><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:8px"><div class="field">Nummer<input id="prN" placeholder="bv. 100m vrije slag" maxlength="60"></div><div class="field">50m bad (LC)<input id="prLC" placeholder="53.88"></div><div class="field">25m bad (SC)<input id="prSC" placeholder="53.58"></div></div><button class="btn primary" id="prAdd">+ Pbest toevoegen</button></div>'
-  +'<div class="card" style="margin-top:16px">'+rows+'</div>';
+  +'<div class="card" style="margin-top:16px"><h2>Overzicht pbests ('+prs.length+')</h2>'+rows+'</div>';
  },
  lactaat:function(){
   const paces=curPaces();
