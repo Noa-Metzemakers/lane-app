@@ -192,6 +192,8 @@ const STRENGTH={
 
 const curPaces=function(){return pget('paces',activeProf()==='noa'?PACES_DEFAULT:null)};
 const curPrs=function(){return pget('prs',activeProf()==='noa'?PRS_DEFAULT:[])};
+const curWeek=function(){return pget('week',activeProf()==='noa'?WEEK:null)};
+const onboarded=function(){return pget('onboarded',activeProf()==='noa'?true:false)};
 const weights=function(){const d={noa:[{d:'2026-11-30',w:65}],zus:[]};return pget('weights',d[activeProf()]||[])};
 const mealsLog=function(){return pget('meals',{})};
 const strengthDone=function(){return pget('strength',{})};
@@ -205,10 +207,11 @@ function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">
 const routes={
  dashboard:function(){
   const w=weights(), last=w[w.length-1]||{w:'—'};
-  const day=WEEK[(new Date().getDay()+6)%7];
+  const wk=curWeek()||WEEK;const day=wk[(new Date().getDay()+6)%7];
   const sessies=day.blocks.filter(function(b){return /training|kracht|dryland/i.test(b[1])});
   const zwem=day.blocks.filter(function(b){return /training/i.test(b[1])}).map(function(b){return b[0]}).join(' & ')||'rust';
-  return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go','BRABO kernploeg · lactaattest 30/10/2026 · doel 72 kg')
+  const len=pget('lengte',null);
+  return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel 72 kg':'')+' lactaattest 30/10/2026')
   +'<div class="grid metrics">'
   +'<div class="card"><div class="statlabel">Gewicht</div><div class="statvalue cyan">'+last.w+' kg</div><div class="statfoot">doel: 72 kg (+7 kg spiermassa)</div></div>'
   +'<div class="card"><div class="statlabel">Eetdoel vandaag</div><div class="statvalue purple">~4000 kcal</div><div class="statfoot">~130 g eiwit · 5 eetmomenten</div></div>'
@@ -220,13 +223,14 @@ const routes={
   +'</div>';
  },
  week:function(){
+  const wk=curWeek()||WEEK;
   const todayIdx=(new Date().getDay()+6)%7;
-  const cells=WEEK.map(function(d,i){
+  const cells=wk.map(function(d,i){
     const swim=d.blocks.filter(function(b){return /training/i.test(b[1])}).length;
     const act=d.blocks.some(function(b){return /training|kracht|dryland/i.test(b[1])});
     return '<div class="day '+(i===todayIdx?'today':'')+'"><small>'+d.d+'</small><strong>'+swim+'x</strong><small>zwem</small><div class="dot '+(act?'filled':'')+'"></div></div>';
   }).join('');
-  const cards=WEEK.map(function(d){return '<div class="card"><h2>'+d.d+'</h2>'+blocksHtml(d.blocks)+'</div>'}).join('');
+  const cards=wk.map(function(d){return '<div class="card"><h2>'+d.d+'</h2>'+blocksHtml(d.blocks)+'</div>'}).join('');
   return head('Weekplanning','Mijn week','Ma-za in Antwerpen (appartement), za namiddag-zondag in Meerhout')
   +'<div class="week">'+cells+'</div><div class="grid twocol" style="margin-top:16px">'+cards+'</div>';
  },
@@ -275,7 +279,22 @@ const routes={
   return head('Kracht & dryland · '+esc(profName()),'Sterker uit het water','Witte oefeningen = allemaal doen · groene = kies 3-4')
   +'<div class="grid">'+cards+'</div>';
  },
- tijden:function(){
+  setup:function(){
+  const days=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+  const tmpl={Ma:'05:00 | Opstaan\n05:20-05:40 | Ontbijt\n06:00-08:00 | Training\n08:30-16:00 | Studie / taken\n17:00-19:00 | Training\n21:00 | Slapen',Di:'05:00 | Opstaan\n06:00-08:00 | Training\n09:00-17:00 | Studie\n21:00 | Slapen',Wo:'05:00 | Opstaan\n06:00-08:00 | Training\n08:30-17:00 | Studie\n18:00-19:30 | Krachttraining\n21:00 | Slapen',Do:'05:00 | Opstaan\n06:00-08:00 | Training\n08:30-16:00 | Studie\n17:00-19:00 | Training\n21:00 | Slapen',Vr:'05:00 | Opstaan\n06:00-08:00 | Training\n08:30-16:00 | Studie\n17:00-19:00 | Training\n21:00 | Slapen',Za:'06:30-08:30 | Training\n08:30-10:00 | Krachttraining\nHele dag | Vrije tijd\n22:30 | Slapen',Zo:'Rustdag | Herstel\nAvond | Weekvoorbereiding'};
+  const dayFields=days.map(function(d){
+    return '<div class="card"><h2>'+d+'</h2><div class="field"><textarea id="wk_'+d+'" rows="6" style="width:100%;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;border-radius:10px;padding:10px">'+tmpl[d]+'</textarea><span class="itemsub">Formaat per regel: tijd | activiteit (bv. "06:00-08:00 | Training")</span></div></div>';
+  }).join('');
+  return head('Profiel instellen · '+esc(profName()),'Welkom! Vul je gegevens in','Daarna kun je alles gebruiken: week, voeding, kracht, lactaat, tijden')
+  +'<div class="grid twocol">'
+  +'<div class="card"><h2>Jouw profiel</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Lengte (cm)<input id="suLen" type="number" min="120" max="230" placeholder="183"></div><div class="field">Gewicht (kg)<input id="suW" type="number" step="0.1" min="30" max="200" placeholder="65"></div></div>'
+  +'<div class="field" style="margin-bottom:12px">Laktaattest (PDF/foto) — optioneel<input id="suLa" type="file" accept=".pdf,image/*"></div>'
+  +'<p class="muted" style="font-size:12px">Het bestand wordt niet geüpload; enkel de bestandsnaam wordt als referentie bewaard. Vul daarna je paces in bij de Lactaat-tab.</p>'
+  +'<div style="display:flex;gap:9px;margin-top:16px"><button class="btn primary" id="suSave">Opslaan & starten</button><button class="btn" id="suSkip">Later doen</button></div></div>'
+  +'<div class="card"><h2>Jouw weekindeling</h2><p class="muted" style="font-size:12px;margin-bottom:10px">Pas de dagen aan naar jouw eigen schema.</p></div></div>'
+  +'<div class="grid">'+dayFields+'</div>';
+ },
+tijden:function(){
   const prs=curPrs();
   const rows=prs.length?prs.map(function(p){
     return '<div class="rowitem" style="padding:12px 0;border-bottom:1px solid #2a3650;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>'+esc(p[0])+'</b></div><div><span class="pill">50m: <b style="color:var(--cyan)">'+esc(p[1])+'</b></span> <span class="pill">25m: '+esc(p[2])+'</span></div></div>';
@@ -362,6 +381,28 @@ function bind(){
       c.onchange=function(){const d=strengthDone();d[c.dataset.s]=c.checked;pset('strength',d);render();};
     });
   }
+  if(current==='setup'){
+    const save=document.getElementById('suSave');
+    if(save)save.onclick=function(){
+      const len=parseFloat(document.getElementById('suLen').value);
+      const gw=parseFloat(document.getElementById('suW').value);
+      if(gw&&(gw<30||gw>200)){alert('Vul een geldig gewicht in (30-200 kg).');return}
+      if(len)pset('lengte',len);
+      if(gw)pset('weights',[{d:new Date().toISOString().slice(0,10),w:gw}]);
+      const la=document.getElementById('suLa');
+      if(la&&la.files&&la.files[0])pset('lactFile',la.files[0].name);
+      const days=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+      const wk=days.map(function(d){
+        const txt=(document.getElementById('wk_'+d).value||'').split('\n').map(function(l){return l.trim()}).filter(Boolean);
+        return {d:d,blocks:txt.map(function(l){const i=l.indexOf('|');return i<0?[l,l]:[l.slice(0,i).trim(),l.slice(i+1).trim()];})};
+      });
+      pset('week',wk);
+      pset('onboarded',true);
+      current='dashboard';render();
+    };
+    const skip=document.getElementById('suSkip');
+    if(skip)skip.onclick=function(){pset('onboarded',true);current='dashboard';render();};
+  }
   if(current==='lactaat'){
     const paces=curPaces();
     if(!paces){
@@ -396,6 +437,7 @@ function bind(){
 }
 
 function render(){
+  if(!onboarded()&&current!=='setup')current='setup';
   const sel=document.getElementById('profSel');
   sel.innerHTML=profiles().map(function(p){return '<option value="'+p.id+'" '+(p.id===activeProf()?'selected':'')+'>'+esc(p.name)+'</option>'}).join('');
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
