@@ -185,6 +185,8 @@ function head(eyebrow,title,sub){
   return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>';
 }
 
+function mealEntry(e){if(typeof e==='number')return MEALS[e];const c=(store.get('customMeals',[])||[]).find(x=>'c'+x.id===e);return c?{n:c.n,k:c.k,p:c.p}:null}
+function mealTotals(todays){return todays.reduce(function(a,e){const m=mealEntry(e);return m?{k:a.k+m.k,p:a.p+m.p}:a},{k:0,p:0})}
 const routes={
  dashboard:function(){
   const w=weights(), last=w[w.length-1];
@@ -220,11 +222,15 @@ const routes={
   const today=new Date().toISOString().slice(0,10);
   const log=store.get('meals',{});
   const todays=log[today]||[];
-  const kcal=todays.reduce(function(a,m){return a+MEALS[m].k},0);
-  const prot=todays.reduce(function(a,m){return a+MEALS[m].p},0);
+  const tt=mealTotals(todays);
+  const kcal=tt.k, prot=tt.p;
   const lastW=weights().slice(-1)[0].w;
   const mealRows=MEALS.map(function(m,i){
     return '<div class="task '+(todays.indexOf(i)>=0?'done':'')+'"><input type="checkbox" data-meal="'+i+'" '+(todays.indexOf(i)>=0?'checked':'')+'><div><div class="itemtitle">'+esc(m.n)+'</div><div class="itemsub">'+m.k+' kcal · '+m.p+' g eiwit</div></div></div>';
+  }).join('');
+  const customs=(store.get('customMeals',[])||[]).map(function(c){
+    const logged=todays.indexOf('c'+c.id)>=0;
+    return '<div class="task '+(logged?'done':'')+'"><input type="checkbox" data-meal="c'+c.id+'" '+(logged?'checked':'')+'><div style="flex:1"><div class="itemtitle">'+esc(c.n)+'</div><div class="itemsub">'+c.k+' kcal · '+c.p+' g eiwit</div></div></div>';
   }).join('');
   return head('Voeding & gewicht','Eten om sterker te worden','Doel: van 65 kg naar 72 kg — meer eten rond elke training')
   +'<div class="grid metrics">'
@@ -233,7 +239,7 @@ const routes={
   +'<div class="card"><div class="statlabel">Gewicht nu</div><div class="statvalue yellow">'+lastW+' kg</div><div class="statfoot">doel 72 kg</div></div>'
   +'<div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>'
   +'</div><div class="grid twocol">'
-  +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+'<p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
+  +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+customs+'<div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin:14px 0 8px"><div class="field">Eigen maaltijd<input id="cmN" placeholder="bv. havermout met banaan" maxlength="60"></div><div class="field">kcal<input id="cmK" type="number" min="0" max="5000" placeholder="kcal"></div><div class="field">eiwit (g)<input id="cmP" type="number" min="0" max="300" placeholder="g"></div></div><button class="btn primary" id="cmAdd" style="width:100%">+ Toevoegen & loggen</button><p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
   +'<div class="card"><h2>Gewicht toevoegen</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="'+today+'"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" value="65"></div></div><button class="btn primary" id="wadd">Bewaren</button><div class="bar barchart" style="margin-top:16px">'+weightBars()+'</div></div>'
   +'</div>';
  },
@@ -291,11 +297,24 @@ function bind(){
         const today=new Date().toISOString().slice(0,10);
         const log=store.get('meals',{});
         const t=log[today]||[];
-        const i=+c.dataset.meal;
+        const v=c.dataset.meal;
+        const i=(v.charAt(0)==='c')?v:(+v);
         log[today]=c.checked?(t.indexOf(i)>=0?t:t.concat(i)):t.filter(function(x){return x!==i});
         store.set('meals',log);render();
       };
     });
+    const addBtn=document.getElementById('cmAdd');
+    if(addBtn)addBtn.onclick=function(){
+      const n=document.getElementById('cmN').value.trim();
+      const k=parseInt(document.getElementById('cmK').value,10);
+      const pr=parseInt(document.getElementById('cmP').value,10)||0;
+      if(!n||!k||k<=0){alert('Vul een naam en geldige kcal in.');return}
+      const id=Date.now().toString(36);
+      const customs=store.get('customMeals',[]);customs.push({id:id,n:n,k:k,p:pr});store.set('customMeals',customs);
+      const today=new Date().toISOString().slice(0,10);
+      const log=store.get('meals',{});const t=log[today]||[];t.push('c'+id);log[today]=t;store.set('meals',log);
+      render();
+    };
     document.getElementById('wadd').onclick=function(){
       const w=weights();
       w.push({d:document.getElementById('wd').value,w:parseFloat(document.getElementById('wv').value)});
