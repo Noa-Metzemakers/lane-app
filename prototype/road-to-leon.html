@@ -86,7 +86,7 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
   <aside class="side">
     <div class="logo">ROAD TO <span>LEON</span></div>
     <div class="tagline">PROTOTYPE · 2026-2027</div>
-    <div class="profsel"><select id="profSel" title="Profiel"></select></div>
+    <div class="profsel" style="display:flex;gap:6px"><select id="profSel" title="Profiel" style="flex:1"></select><button class="btn" id="profAdd" title="Nieuw profiel aanmaken" style="padding:10px 12px">+</button></div>
     <nav id="nav" class="nav"></nav>
     <div style="margin-top:auto;padding:10px"><a class="btn" style="display:block;text-align:center;text-decoration:none" href="../index.html">← Terug naar LANE</a></div>
   </aside>
@@ -417,6 +417,14 @@ NAV.forEach(function(item){
   document.getElementById('mobileNav').appendChild(m);
 });
 document.getElementById('profSel').onchange=function(e){store.set('active',e.target.value);render();window.scrollTo(0,0)};
+document.getElementById('profAdd').onclick=function(){
+  const name=(prompt('Naam van het nieuwe profiel:','')||'').trim();
+  if(!name)return;
+  const ps=profiles();
+  if(ps.some(function(p){return p.name.toLowerCase()===name.toLowerCase()})){alert('Er bestaat al een profiel met die naam.');return}
+  const id='p'+Date.now().toString(36);
+  ps.push({id:id,name:name});store.set('profiles',ps);store.set('active',id);render();window.scrollTo(0,0);
+};
 render();
 </script>
 </body>
