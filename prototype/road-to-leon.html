@@ -294,7 +294,17 @@ const routes={
   +'<div class="card"><h2>Jouw weekindeling</h2><p class="muted" style="font-size:12px;margin-bottom:10px">Pas de dagen aan naar jouw eigen schema.</p></div></div>'
   +'<div class="grid">'+dayFields+'</div>';
  },
-tijden:function(){
+ instellingen:function(){
+  const act=activeProf();
+  const rows=profiles().map(function(p){
+    return '<div class="task"><input type="checkbox" data-prof="'+p.id+'" '+(p.id===act?'disabled':'')+'><div style="flex:1"><div class="itemtitle">'+esc(p.name)+(p.id===act?' <span class="pill">actief</span>':'')+'</div></div></div>';
+  }).join('');
+  return head('Instellingen · '+esc(profName()),'Profielen beheren','Selecteer profielen en verwijder ze met de rode knop. Het actieve profiel kan niet verwijderd worden.')
+  +'<div class="card"><h2>Profielen</h2>'+rows
+  +'<button class="btn" id="profDel" style="background:#5a2430;border-color:#8e3a4d;color:#ffb9c4;margin-top:12px">🗑 Geselecteerde profielen verwijderen</button>'
+  +'<p class="muted" style="font-size:12px;margin-top:10px">Verwijderen is definitief; data van het profiel (maaltijden, gewicht, paces, week) gaat ook weg.</p></div>';
+ },
+ tiempos:function(){
   const prs=curPrs();
   const rows=prs.length?prs.map(function(p){
     return '<div class="rowitem" style="padding:12px 0;border-bottom:1px solid #2a3650;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>'+esc(p[0])+'</b></div><div><span class="pill">50m: <b style="color:var(--cyan)">'+esc(p[1])+'</b></span> <span class="pill">25m: '+esc(p[2])+'</span></div></div>';
@@ -334,7 +344,7 @@ tijden:function(){
  }
 };
 
-const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat']];
+const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['instellingen','⚙️','Instellingen']];
 let current='dashboard';
 
 function bind(){
@@ -402,6 +412,20 @@ function bind(){
     };
     const skip=document.getElementById('suSkip');
     if(skip)skip.onclick=function(){pset('onboarded',true);current='dashboard';render();};
+  }
+  if(current==='instellingen'){
+    const del=document.getElementById('profDel');
+    if(del)del.onclick=function(){
+      const ids=[...document.querySelectorAll('[data-prof]:checked')].map(function(c){return c.dataset.prof});
+      if(!ids.length){alert('Selecteer eerst minstens één profiel.');return}
+      const names=ids.map(function(id){const p=profiles().find(function(x){return x.id===id});return p?p.name:id}).join(', ');
+      if(!confirm('Profiel(en) verwijderen: '+names+' ? Dit is definitief.'))return;
+      const ps=profiles().filter(function(p){return ids.indexOf(p.id)<0});
+      store.set('profiles',ps);
+      ids.forEach(function(id){Object.keys(localStorage).filter(function(k){return k.indexOf('rtl_p_'+id+'_')===0}).forEach(function(k){localStorage.removeItem(k)})});
+      if(ids.indexOf(activeProf())>=0)store.set('active',ps[0].id);
+      render();
+    };
   }
   if(current==='lactaat'){
     const paces=curPaces();
