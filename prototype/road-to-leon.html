@@ -79,6 +79,8 @@ tr:last-child td{border-bottom:0}
 .barchart{padding-bottom:22px}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
 .mobileNav{display:none}
+.backLane{display:none}
+@media(max-width:700px){.backLane{display:block;position:fixed;top:10px;right:10px;z-index:6;text-decoration:none;font-size:12px;padding:8px 12px}}
 @media(max-width:700px){.shell{display:block}.side{display:none}main{padding:22px 15px 110px}.week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}.mobileNav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;gap:2px;background:#101a2c;border-top:1px solid #34425a;padding:8px 4px max(8px,env(safe-area-inset-bottom));z-index:5}.mobileNav button{min-width:0;flex:1;background:none;border:0;color:#9aacc6;font-size:9px;display:grid;gap:3px;justify-items:center;font-weight:700}.mobileNav button.active{color:var(--cyan)}.mobileNav span{font-size:19px}}
 </style>
 </head>
@@ -88,10 +90,12 @@ tr:last-child td{border-bottom:0}
     <div class="logo">ROAD TO <span>LEON</span></div>
     <div class="tagline">PROTOTYPE &middot; NOA &middot; 2026-2027</div>
     <nav id="nav" class="nav"></nav>
+    <div style="margin-top:auto;padding:10px"><a class="btn" style="display:block;text-align:center;text-decoration:none" href="../index.html">← Terug naar LANE</a></div>
   </aside>
   <main id="main"></main>
 </div>
 <nav id="mobileNav" class="mobileNav"></nav>
+<a class="btn backLane" href="../index.html">← LANE</a>
 <script>
 const $=s=>document.querySelector(s);
 const store={
