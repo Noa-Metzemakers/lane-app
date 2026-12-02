@@ -123,6 +123,13 @@ const MEALS=[
  {n:'Extra snack: shake / noten / yoghurt',k:350,p:18}
 ];
 
+const FOODS=[
+ ['Petit suisse (per stuk)',60,4],['Granola/cornflakes kom',180,5],['Ei (per stuk)',70,6],
+ ['Havermout met banaan',480,16],['Pain perdu (2 sneetjes)',550,14],['Koffie met melk',40,2],
+ ['Kipfilet (100 g)',165,31],['Zalm/vis (150 g)',300,34],['Rijst/pasta (bord, gekookt)',260,6],
+ ['Biefstuk (150 g)',280,40],['Groenten (bord)',80,4],['Aardappelen (bord)',200,4],
+ ['Yoghurt (potje)',100,5],['Shake (eiwitshake)',250,25],['Noten (handje)',170,5],['Appel/banaan',90,1]
+];
 const PRS=[
  ['50m vrije slag','24.74','24.04'],['100m vrije slag','53.88','53.58'],
  ['200m vrije slag','2:00.05','2:00.20'],['400m vrije slag','4:13.52','4:11.89'],
@@ -239,7 +246,7 @@ const routes={
   +'<div class="card"><div class="statlabel">Gewicht nu</div><div class="statvalue yellow">'+lastW+' kg</div><div class="statfoot">doel 72 kg</div></div>'
   +'<div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>'
   +'</div><div class="grid twocol">'
-  +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+customs+'<div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin:14px 0 8px"><div class="field">Eigen maaltijd<input id="cmN" placeholder="bv. havermout met banaan" maxlength="60"></div><div class="field">kcal<input id="cmK" type="number" min="0" max="5000" placeholder="kcal"></div><div class="field">eiwit (g)<input id="cmP" type="number" min="0" max="300" placeholder="g"></div></div><button class="btn primary" id="cmAdd" style="width:100%">+ Toevoegen & loggen</button><p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
+  +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+customs+'<div class="field" style="margin:14px 0 8px">Kies uit lijst (vult kcal/eiwit automatisch in)<select id="cmPick"><option value="">— kies een product —</option></select></div><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin:0 0 8px"><div class="field">Eigen maaltijd<input id="cmN" placeholder="bv. havermout met banaan" maxlength="60"></div><div class="field">kcal<input id="cmK" type="number" min="0" max="5000" placeholder="kcal"></div><div class="field">eiwit (g)<input id="cmP" type="number" min="0" max="300" placeholder="g"></div></div><button class="btn primary" id="cmAdd" style="width:100%">+ Toevoegen & loggen</button><p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
   +'<div class="card"><h2>Gewicht toevoegen</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="'+today+'"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" value="65"></div></div><button class="btn primary" id="wadd">Bewaren</button><div class="bar barchart" style="margin-top:16px">'+weightBars()+'</div></div>'
   +'</div>';
  },
@@ -303,6 +310,17 @@ function bind(){
         store.set('meals',log);render();
       };
     });
+    const pick=document.getElementById('cmPick');
+    if(pick&&pick.options.length<=1){
+      FOODS.forEach(function(f,i){const o=document.createElement('option');o.value=i;o.textContent=f[0]+' — '+f[1]+' kcal · '+f[2]+' g eiwit';pick.appendChild(o)});
+      pick.onchange=function(){
+        const f=FOODS[+pick.value];
+        if(!f)return;
+        document.getElementById('cmN').value=f[0];
+        document.getElementById('cmK').value=f[1];
+        document.getElementById('cmP').value=f[2];
+      };
+    }
     const addBtn=document.getElementById('cmAdd');
     if(addBtn)addBtn.onclick=function(){
       const n=document.getElementById('cmN').value.trim();
