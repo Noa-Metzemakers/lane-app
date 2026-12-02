@@ -94,11 +94,13 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 </div>
 <nav id="mobileNav" class="mobileNav"></nav>
 <a class="btn backLane" href="../index.html">← LANE</a>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../config.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const store={
   get(k,d){try{const v=localStorage.getItem('rtl_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
-  set(k,v){localStorage.setItem('rtl_'+k,JSON.stringify(v))}
+  set(k,v){localStorage.setItem('rtl_'+k,JSON.stringify(v));rtlQueueSave()}
 };
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 
@@ -198,6 +200,15 @@ const weights=function(){const d={noa:[{d:'2026-11-30',w:65}],zus:[]};return pge
 const mealsLog=function(){return pget('meals',{})};
 const strengthDone=function(){return pget('strength',{})};
 
+/* ---- Supabase cloud-sync voor RTL (zelfde patroon als LANE, eigen tabel lane_rtl_data) ---- */
+let rtlCloud=null,rtlUser=null,rtlRev=0,rtlTimer=null;
+function rtlCloudReady(){return !!(window.LANE_SUPABASE&&window.LANE_SUPABASE.url&&window.supabase)}
+function rtlCloudInit(){if(!rtlCloudReady()||rtlCloud)return;rtlCloud=window.supabase.createClient(window.LANE_SUPABASE.url,window.LANE_SUPABASE.anonKey);rtlCloud.auth.getSession().then(function(r){if(r.data&&r.data.session){rtlUser=r.data.session.user;rtlPull()}})}
+function rtlQueueSave(){if(!rtlUser||!rtlCloud)return;clearTimeout(rtlTimer);rtlTimer=setTimeout(rtlPush,700)}
+async function rtlPull(){try{const r=await rtlCloud.from('lane_rtl_data').select('payload,revision').eq('user_id',rtlUser.id).maybeSingle();if(r.error)throw r.error;if(r.data&&r.data.payload){Object.keys(r.data.payload).forEach(function(k){localStorage.setItem(k,r.data.payload[k])});rtlRev=r.data.revision||0;render()}}catch(e){console.warn('RTL pull',e)}}
+async function rtlPush(){if(!rtlUser||!rtlCloud)return;const o={};Object.keys(localStorage).filter(function(k){return k.indexOf('rtl_')===0}).forEach(function(k){o[k]=localStorage.getItem(k)});try{const r=await rtlCloud.from('lane_rtl_data').select('revision').eq('user_id',rtlUser.id).maybeSingle();const rev=(r.data&&r.data.revision||0)+1;let w;if(r.data)w=await rtlCloud.from('lane_rtl_data').update({payload:o,revision:rev,updated_at:new Date().toISOString()}).eq('user_id',rtlUser.id);else w=await rtlCloud.from('lane_rtl_data').insert({user_id:rtlUser.id,payload:o,revision:rev});if(w.error)throw w.error;rtlRev=rev}catch(e){console.warn('RTL push',e)}}
+async function rtlLogin(email,pass){if(!rtlCloudReady()){alert('Supabase niet geconfigureerd (config.js).');return}if(!rtlCloud)rtlCloud=window.supabase.createClient(window.LANE_SUPABASE.url,window.LANE_SUPABASE.anonKey);const r=await rtlCloud.auth.signInWithPassword({email:email,password:pass});if(r.error){alert('Inloggen mislukt: '+r.error.message);return}rtlUser=r.data.user;await rtlPull();render()}
+async function rtlLogout(){if(rtlCloud)await rtlCloud.auth.signOut();rtlUser=null;render()}
 function mealEntry(e){if(typeof e==='number')return MEALS[e];const c=(pget('customMeals',[])||[]).find(x=>'c'+x.id===e);return c?{n:c.n,k:c.k,p:c.p}:null}
 function mealTotals(todays){return todays.reduce(function(a,e){const m=mealEntry(e);return m?{k:a.k+m.k,p:a.p+m.p}:a},{k:0,p:0})}
 function blocksHtml(blocks){return blocks.map(function(b){return '<div class="scheduleitem '+(b[2]||'')+'"><div class="time">'+esc(b[0])+'</div><div><div class="itemtitle">'+esc(b[1])+'</div></div></div>'}).join('')}
@@ -231,7 +242,8 @@ const routes={
     return '<div class="day '+(i===todayIdx?'today':'')+'"><small>'+d.d+'</small><strong>'+swim+'x</strong><small>zwem</small><div class="dot '+(act?'filled':'')+'"></div></div>';
   }).join('');
   const cards=wk.map(function(d){return '<div class="card"><h2>'+d.d+'</h2>'+blocksHtml(d.blocks)+'</div>'}).join('');
-  return head('Weekplanning','Mijn week','Ma-za in Antwerpen (appartement), za namiddag-zondag in Meerhout')
+  return head('Weekplanning · '+esc(profName()),'Mijn week','Eigen weekindeling per profiel')
+  +'<p style="margin-bottom:12px"><button class="btn" id="weekEdit">✏️ Week bewerken</button></p>'
   +'<div class="week">'+cells+'</div><div class="grid twocol" style="margin-top:16px">'+cards+'</div>';
  },
  voeding:function(){
@@ -294,6 +306,15 @@ const routes={
   +'<div class="card"><h2>Jouw weekindeling</h2><p class="muted" style="font-size:12px;margin-bottom:10px">Pas de dagen aan naar jouw eigen schema.</p></div></div>'
   +'<div class="grid">'+dayFields+'</div>';
  },
+ weekedit:function(){
+  const wk=curWeek()||WEEK;
+  const dayFields=wk.map(function(d){
+    const txt=d.blocks.map(function(b){return b[0]+' | '+b[1]}).join('\n');
+    return '<div class="card"><h2>'+d.d+'</h2><div class="field"><textarea id="wk_'+d.d+'" rows="6" style="width:100%;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;border-radius:10px;padding:10px">'+esc(txt)+'</textarea><span class="itemsub">Formaat per regel: tijd | activiteit</span></div></div>';
+  }).join('');
+  return head('Week bewerken · '+esc(profName()),'Pas je weekindeling aan','Sla op om de wijzigingen te bewaren')
+  +'<div class="grid">'+dayFields+'</div><button class="btn primary" id="weekSave" style="margin-top:14px">💾 Week opslaan</button>';
+ },
  instellingen:function(){
   const act=activeProf();
   const rows=profiles().map(function(p){
@@ -302,15 +323,18 @@ const routes={
   return head('Instellingen · '+esc(profName()),'Profielen beheren','Selecteer profielen en verwijder ze met de rode knop. Het actieve profiel kan niet verwijderd worden.')
   +'<div class="card"><h2>Profielen</h2>'+rows
   +'<button class="btn" id="profDel" style="background:#5a2430;border-color:#8e3a4d;color:#ffb9c4;margin-top:12px">🗑 Geselecteerde profielen verwijderen</button>'
+  +'<div class="card" style="margin-top:16px"><h2>☁️ Cloud-sync (Supabase)</h2><p class="muted" style="font-size:12px" id="rtlCloudStatus">'+(rtlUser?('Ingelogd als '+esc(rtlUser.email||'')):'Niet ingelogd — log in met je LANE-account om RTL-profielen te syncen.')+'</p>'
+  +(rtlUser?'<button class="btn" id="rtlLogout">Uitloggen</button>':'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">E-mail<input id="rtlEmail" type="email"></div><div class="field">Wachtwoord<input id="rtlPass" type="password"></div></div><button class="btn primary" id="rtlLogin">Inloggen & syncen</button>')+'</div>'
   +'<p class="muted" style="font-size:12px;margin-top:10px">Verwijderen is definitief; data van het profiel (maaltijden, gewicht, paces, week) gaat ook weg.</p></div>';
  },
- tiempos:function(){
+ tijden:function(){
   const prs=curPrs();
-  const rows=prs.length?prs.map(function(p){
-    return '<div class="rowitem" style="padding:12px 0;border-bottom:1px solid #2a3650;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>'+esc(p[0])+'</b></div><div><span class="pill">50m: <b style="color:var(--cyan)">'+esc(p[1])+'</b></span> <span class="pill">25m: '+esc(p[2])+'</span></div></div>';
+  const rows=prs.length?prs.map(function(p,i){
+    return '<div class="rowitem" style="padding:12px 0;border-bottom:1px solid #2a3650;display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>'+esc(p[0])+'</b></div><div><span class="pill">50m: <b style="color:var(--cyan)">'+esc(p[1])+'</b></span> <span class="pill"></span> <button class=\"btn\" data-prdel=\"'+i+'\" style=\"padding:4px 9px;margin-left:8px\">✕</button></div></div>';
   }).join(''):'<div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen pbests voor '+esc(profName())+'. Voeg ze hier later toe.</div>';
-  return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Bron: swimrankings')
-  +'<div class="card">'+rows+'</div>';
+  return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Voeg je tijden toe of verwijder ze per profiel')
+  +'<div class="card"><h2>Pbest toevoegen</h2><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:8px"><div class="field">Nummer<input id="prN" placeholder="bv. 100m vrije slag" maxlength="60"></div><div class="field">50m bad (LC)<input id="prLC" placeholder="53.88"></div><div class="field">25m bad (SC)<input id="prSC" placeholder="53.58"></div></div><button class="btn primary" id="prAdd">+ Pbest toevoegen</button></div>'
+  +'<div class="card" style="margin-top:16px">'+rows+'</div>';
  },
  lactaat:function(){
   const paces=curPaces();
@@ -413,7 +437,38 @@ function bind(){
     const skip=document.getElementById('suSkip');
     if(skip)skip.onclick=function(){pset('onboarded',true);current='dashboard';render();};
   }
+  if(current==='week'){
+    const we=document.getElementById('weekEdit');
+    if(we)we.onclick=function(){current='weekedit';render()};
+  }
+  if(current==='weekedit'){
+    const ws=document.getElementById('weekSave');
+    if(ws)ws.onclick=function(){
+      const days=['Ma','Di','Wo','Do','Vr','Za','Zo'];
+      const wk=days.map(function(d){
+        const txt=(document.getElementById('wk_'+d).value||'').split('\n').map(function(l){return l.trim()}).filter(Boolean);
+        return {d:d,blocks:txt.map(function(l){const i=l.indexOf('|');return i<0?[l,l]:[l.slice(0,i).trim(),l.slice(i+1).trim()];})};
+      });
+      pset('week',wk);current='week';render();
+    };
+  }
+  if(current==='tijden'){
+    const add=document.getElementById('prAdd');
+    if(add)add.onclick=function(){
+      const n=document.getElementById('prN').value.trim(),lc=document.getElementById('prLC').value.trim(),sc=document.getElementById('prSC').value.trim();
+      if(!n||!lc){alert('Vul minstens nummer en 50m-tijd in.');return}
+      const prs=curPrs();prs.push([n,lc,sc||'—']);pset('prs',prs);render();
+    };
+    document.querySelectorAll('[data-prdel]').forEach(function(b){
+      b.onclick=function(){const prs=curPrs();prs.splice(+b.dataset.prdel,1);pset('prs',prs);render();};
+    });
+  }
   if(current==='instellingen'){
+    const li=document.getElementById('rtlLogin');
+    if(li)li.onclick=function(){rtlLogin(document.getElementById('rtlEmail').value,document.getElementById('rtlPass').value)};
+    const lo=document.getElementById('rtlLogout');
+    if(lo)lo.onclick=function(){rtlLogout()};
+
     const del=document.getElementById('profDel');
     if(del)del.onclick=function(){
       const ids=[...document.querySelectorAll('[data-prof]:checked')].map(function(c){return c.dataset.prof});
@@ -491,7 +546,7 @@ document.getElementById('profAdd').onclick=function(){
   const id='p'+Date.now().toString(36);
   ps.push({id:id,name:name});store.set('profiles',ps);store.set('active',id);render();window.scrollTo(0,0);
 };
-render();
+render();rtlCloudInit();
 </script>
 </body>
 </html>
