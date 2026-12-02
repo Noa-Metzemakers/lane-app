@@ -103,7 +103,7 @@ const store={
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 
 /* ---- profielen ---- */
-function profiles(){let p=store.get('profiles',null);if(!p){p=[{id:'noa',name:'Noa'},{id:'zus',name:'Zus'}];store.set('profiles',p)}return p}
+function profiles(){let p=store.get('profiles',null);if(!p){p=[{id:'noa',name:'Noa'}];store.set('profiles',p)}p=p.filter(function(x){return x.id!=='zus'});const a=store.get('active','noa');if(p.length&&!p.some(function(x){return x.id===a}))store.set('active',p[0].id);store.set('profiles',p);return p}
 function activeProf(){const a=store.get('active','noa');return profiles().some(p=>p.id===a)?a:'noa'}
 function profName(){const p=profiles().find(x=>x.id===activeProf());return p?p.name:activeProf()}
 function pget(k,d){return store.get('p_'+activeProf()+'_'+k,d)}
