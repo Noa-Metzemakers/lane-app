@@ -194,6 +194,7 @@ const STRENGTH={
 
 const curPaces=function(){return pget('paces',activeProf()==='noa'?PACES_DEFAULT:null)};
 const curPrs=function(){return pget('prs',activeProf()==='noa'?PRS_DEFAULT:[])};
+const curRaces=function(){return pget('races',activeProf()==='noa'?[{d:'2026-12-18',w:'OBC Sint-Niklaas · finale 16:11',n:'400m wisselslag',ins:'4:30.91',goal:'< 4:30,00 (PR)'}]:[])};
 const curWeek=function(){return pget('week',activeProf()==='noa'?WEEK:null)};
 const onboarded=function(){return pget('onboarded',activeProf()==='noa'?true:false)};
 const weights=function(){const d={noa:[{d:'2026-11-30',w:65}],zus:[]};return pget('weights',d[activeProf()]||[])};
@@ -215,6 +216,14 @@ function blocksHtml(blocks){return blocks.map(function(b){return '<div class="sc
 function weightBars(){return weights().slice(-10).map(function(x){return '<div class="b" style="flex:1;min-width:0;background:linear-gradient(180deg,#56e4db,#2b7f8c);border-radius:6px 6px 0 0;min-height:4px;height:'+Math.max(4,(x.w-60)*22)+'px;position:relative"><span style="position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)">'+x.w+'</span></div>'}).join('')}
 function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>'}
 
+function raceCard(){
+  const races=curRaces();
+  const rows=races.length?'<table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Wedstrijd</th><th style="text-align:left">Nummer</th><th>Ingeschreven</th><th>Doel</th><th></th></tr>'+races.map(function(r,i){
+    return '<tr><td>'+esc(r.d)+'</td><td style="text-align:left"><b>'+esc(r.w)+'</b></td><td style="text-align:left">'+esc(r.n)+'</td><td style="color:var(--cyan);font-weight:800">'+esc(r.ins||'—')+'</td><td>'+esc(r.goal||'—')+'</td><td><button class="btn" data-racedel="'+i+'" style="padding:4px 10px">\\u2715</button></td></tr>';
+  }).join('')+'</table>':'<div style="padding:16px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen wedstrijden gepland.</div>';
+  return '<div class="card" style="margin-top:16px"><h2>🏁 Aankomende wedstrijden ('+races.length+')</h2>'+rows
+  +'<div class="inputrow" style="grid-template-columns:1fr 2fr 1fr 1fr 1fr;margin:12px 0 8px"><div class="field">Datum<input id="rcD" type="date" value="2026-12-18"></div><div class="field">Wedstrijd<input id="rcW" placeholder="OBC Sint-Niklaas"></div><div class="field">Nummer<input id="rcN" placeholder="400m wissel"></div><div class="field">Ingeschreven<input id="rcI" placeholder="4:30.91"></div><div class="field">Doel<input id="rcG" placeholder="< 4:30"></div></div><button class="btn primary" id="rcAdd">+ Wedstrijd toevoegen</button></div>';
+}
 const routes={
  dashboard:function(){
   const w=weights(), last=w[w.length-1]||{w:'—'};
@@ -334,7 +343,8 @@ const routes={
   }).join('')+'</table>':'<div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen pbests voor '+esc(profName())+'. Voeg ze hieronder toe.</div>';
   return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Voeg je tijden toe of verwijder ze per profiel')
   +'<div class="card"><h2>Pbest toevoegen</h2><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:8px"><div class="field">Nummer<input id="prN" placeholder="bv. 100m vrije slag" maxlength="60"></div><div class="field">50m bad (LC)<input id="prLC" placeholder="53.88"></div><div class="field">25m bad (SC)<input id="prSC" placeholder="53.58"></div></div><button class="btn primary" id="prAdd">+ Pbest toevoegen</button></div>'
-  +'<div class="card" style="margin-top:16px"><h2>Overzicht pbests ('+prs.length+')</h2>'+rows+'</div>';
+  +'<div class="card" style="margin-top:16px"><h2>Overzicht pbests ('+prs.length+')</h2>'+rows+'</div>'
+  +raceCard();
  },
  lactaat:function(){
   const paces=curPaces();
@@ -453,6 +463,16 @@ function bind(){
     };
   }
   if(current==='tijden'){
+    const rc=document.getElementById('rcAdd');
+    if(rc)rc.onclick=function(){
+      const d=document.getElementById('rcD').value,w=document.getElementById('rcW').value.trim(),n=document.getElementById('rcN').value.trim();
+      if(!d||!w||!n){alert('Vul minstens datum, wedstrijd en nummer in.');return}
+      const races=curRaces();races.push({d:d,w:w,n:n,ins:document.getElementById('rcI').value.trim(),goal:document.getElementById('rcG').value.trim()});pset('races',races);render();
+    };
+    document.querySelectorAll('[data-racedel]').forEach(function(b){
+      b.onclick=function(){const races=curRaces();races.splice(+b.dataset.racedel,1);pset('races',races);render();};
+    });
+
     const add=document.getElementById('prAdd');
     if(add)add.onclick=function(){
       const n=document.getElementById('prN').value.trim(),lc=document.getElementById('prLC').value.trim(),sc=document.getElementById('prSC').value.trim();
