@@ -216,6 +216,30 @@ function blocksHtml(blocks){return blocks.map(function(b){return '<div class="sc
 function weightBars(){return weights().slice(-10).map(function(x){return '<div class="b" style="flex:1;min-width:0;background:linear-gradient(180deg,#56e4db,#2b7f8c);border-radius:6px 6px 0 0;min-height:4px;height:'+Math.max(4,(x.w-60)*22)+'px;position:relative"><span style="position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)">'+x.w+'</span></div>'}).join('')}
 function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>'}
 
+function fmtTime(sec){const m=Math.floor(sec/60),r=sec-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',').padStart(m?5:4,'0')}
+function parseTimeStr(t){if(!t)return null;const m=String(t).replace(',','.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);if(!m)return null;return (m[1]?+m[1]*60:0)+ +m[2]}
+function nextRace(){const t=new Date().toISOString().slice(0,10);return curRaces().filter(function(r){return r.d>=t}).sort(function(a,b){return a.d.localeCompare(b.d)})[0]||null}
+function raceModeCard(){
+  const r=nextRace();
+  if(!r)return '';
+  const today=new Date().toISOString().slice(0,10);
+  const days=Math.round((new Date(r.d+'T12:00:00')-new Date(today+'T12:00:00'))/864e5);
+  const dist=parseInt(String(r.n).match(/\d+/),10)||400;
+  const laps=Math.max(1,dist/100);
+  const ins=parseTimeStr(r.ins)||0;
+  const goalRaw=String(r.goal||'').replace(/[^\d:.,]/g,'');
+  const goal=parseTimeStr(goalRaw)||0;
+  const base=goal>0?goal:ins;
+  let rows='';
+  for(let i=1;i<=laps;i++){
+    const cum=base*i/laps;
+    rows+='<tr><td>100m #'+i+'</td><td style="color:var(--cyan);font-weight:800">'+fmtTime(cum)+'</td><td>'+(ins? fmtTime(ins*i/laps):'—')+'</td></tr>';
+  }
+  return '<div class="card" style="margin-bottom:16px;border-color:var(--cyan)"><h2>🏁 Race mode — '+esc(r.n)+'</h2>'
+  +'<p><b>'+esc(r.w)+'</b> · '+esc(r.d)+' · nog <b style="color:var(--yellow)">'+days+' dag'+(days===1?'':'en')+'</b> te gaan · inscribed <b>'+esc(r.ins||'—')+'</b> · doel <b style="color:var(--cyan)">'+esc(r.goal||'—')+'</b></p>'
+  +'<table><tr><th style="text-align:left">Split</th><th>Doeltijd (cumulatief)</th><th>Ingeschreven (cumulatief)</th></tr>'+rows+'</table>'
+  +'<p class="muted" style="font-size:12px;margin-top:8px">Tip: begin rustiger dan je PR — de eerste 100m niet voluit.</p></div>';
+}
 function raceCard(){
   const races=curRaces();
   const rows=races.length?'<table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Wedstrijd</th><th style="text-align:left">Nummer</th><th>Ingeschreven</th><th>Doel</th><th></th></tr>'+races.map(function(r,i){
@@ -232,6 +256,7 @@ const routes={
   const zwem=day.blocks.filter(function(b){return /training/i.test(b[1])}).map(function(b){return b[0]}).join(' & ')||'rust';
   const len=pget('lengte',null);
   return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel 72 kg':'')+' lactaattest 30/10/2026')
+  +raceModeCard()
   +'<div class="grid metrics">'
   +'<div class="card"><div class="statlabel">Gewicht</div><div class="statvalue cyan">'+last.w+' kg</div><div class="statfoot">doel: 72 kg (+7 kg spiermassa)</div></div>'
   +'<div class="card"><div class="statlabel">Eetdoel vandaag</div><div class="statvalue purple">~4000 kcal</div><div class="statfoot">~130 g eiwit · 5 eetmomenten</div></div>'
