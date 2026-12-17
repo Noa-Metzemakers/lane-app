@@ -206,8 +206,9 @@ let rtlCloud=null,rtlUser=null,rtlRev=0,rtlTimer=null;
 function rtlCloudReady(){return !!(window.LANE_SUPABASE&&window.LANE_SUPABASE.url&&window.supabase)}
 function rtlCloudInit(){if(!rtlCloudReady()||rtlCloud)return;rtlCloud=window.supabase.createClient(window.LANE_SUPABASE.url,window.LANE_SUPABASE.anonKey);rtlCloud.auth.getSession().then(function(r){if(r.data&&r.data.session){rtlUser=r.data.session.user;rtlPull()}})}
 function rtlQueueSave(){if(!rtlUser||!rtlCloud)return;clearTimeout(rtlTimer);rtlTimer=setTimeout(rtlPush,700)}
-async function rtlPull(){try{const r=await rtlCloud.from('lane_rtl_data').select('payload,revision').eq('user_id',rtlUser.id).maybeSingle();if(r.error)throw r.error;if(r.data&&r.data.payload){Object.keys(r.data.payload).forEach(function(k){localStorage.setItem(k,r.data.payload[k])});rtlRev=r.data.revision||0;render()}}catch(e){console.warn('RTL pull',e)}}
-async function rtlPush(){if(!rtlUser||!rtlCloud)return;const o={};Object.keys(localStorage).filter(function(k){return k.indexOf('rtl_')===0}).forEach(function(k){o[k]=localStorage.getItem(k)});try{const r=await rtlCloud.from('lane_rtl_data').select('revision').eq('user_id',rtlUser.id).maybeSingle();const rev=(r.data&&r.data.revision||0)+1;let w;if(r.data)w=await rtlCloud.from('lane_rtl_data').update({payload:o,revision:rev,updated_at:new Date().toISOString()}).eq('user_id',rtlUser.id);else w=await rtlCloud.from('lane_rtl_data').insert({user_id:rtlUser.id,payload:o,revision:rev});if(w.error)throw w.error;rtlRev=rev}catch(e){console.warn('RTL push',e)}}
+function rtlStatus(m){const el=document.getElementById('rtlCloudStatus');if(el)el.textContent=m}
+async function rtlPull(){try{const r=await rtlCloud.from('lane_rtl_data').select('payload,revision').eq('user_id',rtlUser.id).maybeSingle();if(r.error)throw r.error;if(r.data&&r.data.payload){Object.keys(r.data.payload).forEach(function(k){localStorage.setItem(k,r.data.payload[k])});rtlRev=r.data.revision||0;rtlStatus('Gesynchroniseerd ✓ (rev '+rtlRev+')');render()}}catch(e){console.warn('RTL pull',e)}}
+async function rtlPush(){if(!rtlUser||!rtlCloud)return;const o={};Object.keys(localStorage).filter(function(k){return k.indexOf('rtl_')===0}).forEach(function(k){o[k]=localStorage.getItem(k)});try{const r=await rtlCloud.from('lane_rtl_data').select('revision').eq('user_id',rtlUser.id).maybeSingle();const rev=(r.data&&r.data.revision||0)+1;let w;if(r.data)w=await rtlCloud.from('lane_rtl_data').update({payload:o,revision:rev,updated_at:new Date().toISOString()}).eq('user_id',rtlUser.id);else w=await rtlCloud.from('lane_rtl_data').insert({user_id:rtlUser.id,payload:o,revision:rev});if(w.error)throw w.error;rtlRev=rev;rtlStatus('Opgeslagen in cloud ✓ (rev '+rev+')')}catch(e){rtlStatus('Sync-fout: '+e.message);console.warn('RTL push',e)}}
 async function rtlLogin(email,pass){if(!rtlCloudReady()){alert('Supabase niet geconfigureerd (config.js).');return}if(!rtlCloud)rtlCloud=window.supabase.createClient(window.LANE_SUPABASE.url,window.LANE_SUPABASE.anonKey);const r=await rtlCloud.auth.signInWithPassword({email:email,password:pass});if(r.error){alert('Inloggen mislukt: '+r.error.message);return}rtlUser=r.data.user;await rtlPull();render()}
 async function rtlLogout(){if(rtlCloud)await rtlCloud.auth.signOut();rtlUser=null;render()}
 function mealEntry(e){if(typeof e==='number')return MEALS[e];const c=(pget('customMeals',[])||[]).find(x=>'c'+x.id===e);return c?{n:c.n,k:c.k,p:c.p}:null}
@@ -375,7 +376,7 @@ const routes={
   +'<div class="card"><h2>Profielen</h2>'+rows
   +'<button class="btn" id="profDel" style="background:#5a2430;border-color:#8e3a4d;color:#ffb9c4;margin-top:12px">🗑 Geselecteerde profielen verwijderen</button>'
   +'<div class="card" style="margin-top:16px"><h2>☁️ Cloud-sync (Supabase)</h2><p class="muted" style="font-size:12px" id="rtlCloudStatus">'+(rtlUser?('Ingelogd als '+esc(rtlUser.email||'')):'Niet ingelogd — log in met je LANE-account om RTL-profielen te syncen.')+'</p>'
-  +(rtlUser?'<button class="btn" id="rtlLogout">Uitloggen</button>':'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">E-mail<input id="rtlEmail" type="email"></div><div class="field">Wachtwoord<input id="rtlPass" type="password"></div></div><button class="btn primary" id="rtlLogin">Inloggen & syncen</button>')+'</div>'
+  +(rtlUser?'<div style="display:flex;gap:9px"><button class="btn primary" id="rtlSync">🔄 Nu syncen</button><button class="btn" id="rtlLogout">Uitloggen</button></div>':'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">E-mail<input id="rtlEmail" type="email"></div><div class="field">Wachtwoord<input id="rtlPass" type="password"></div></div><button class="btn primary" id="rtlLogin">Inloggen & syncen</button>')+'</div>'
   +'<p class="muted" style="font-size:12px;margin-top:10px">Verwijderen is definitief; data van het profiel (maaltijden, gewicht, paces, week) gaat ook weg.</p></div>';
  },
  tijden:function(){
@@ -550,6 +551,8 @@ function bind(){
     if(li)li.onclick=function(){rtlLogin(document.getElementById('rtlEmail').value,document.getElementById('rtlPass').value)};
     const lo=document.getElementById('rtlLogout');
     if(lo)lo.onclick=function(){rtlLogout()};
+    const sy=document.getElementById('rtlSync');
+    if(sy)sy.onclick=function(){rtlStatus('Bezig met syncen…');rtlPush().then(function(){return rtlPull()}).then(function(){rtlStatus('Gesynchroniseerd ✓')})};
 
     const del=document.getElementById('profDel');
     if(del)del.onclick=function(){
