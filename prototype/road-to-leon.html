@@ -103,6 +103,9 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 .card,.kpi,.chartcard,.day,.l28-card,.l28-day{backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.03))!important;border:1px solid rgba(255,255,255,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 28px rgba(0,0,0,.3)}
 .kpi::after,.chartcard::after,.day::after,.l28-card::after,.l28-day::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(90px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.20),rgba(255,255,255,0) 70%);opacity:0;transition:opacity .15s ease;pointer-events:none}
 .kpi:hover::after,.chartcard:hover::after,.day:hover::after,.l28-card:hover::after,.l28-day:hover::after{opacity:1}
+.note,.rowitem,.scheduleitem,.task,.tile{backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.03))!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.note::after,.rowitem::after,.scheduleitem::after,.task::after,.tile::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(80px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.18),rgba(255,255,255,0) 70%);opacity:0;transition:opacity .15s ease;pointer-events:none}
+.note:hover::after,.rowitem:hover::after,.scheduleitem:hover::after,.task:hover::after,.tile:hover::after{opacity:1}
 .mobileNav{display:none}
 .backLane{display:none}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
@@ -675,7 +678,7 @@ document.getElementById('profAdd').onclick=function(){
   ps.push({id:id,name:name});store.set('profiles',ps);store.set('active',id);render();window.scrollTo(0,0);
 };
 render();rtlCloudInit();
-function rtlGlassCursor(){document.addEventListener('mousemove',function(e){var t=e.target&&e.target.closest?e.target.closest('.btn,.miniBtn,.pill,.l28-btn,.zonebtn,.chip,.l28-tag,.laneBadge,.card,.kpi,.chartcard,.day,.l28-card,.l28-day'):null;if(!t)return;var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')},true)}rtlGlassCursor();
+function rtlGlassCursor(){document.addEventListener('mousemove',function(e){var t=e.target&&e.target.closest?e.target.closest('.btn,.miniBtn,.pill,.l28-btn,.zonebtn,.chip,.l28-tag,.laneBadge,.card,.kpi,.chartcard,.day,.l28-card,.l28-day,.note,.rowitem,.scheduleitem,.task,.tile'):null;if(!t)return;var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')},true)}rtlGlassCursor();
 </script>
 </body>
 </html>
