@@ -245,8 +245,25 @@ function raceCard(){
   const rows=races.length?'<table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Wedstrijd</th><th style="text-align:left">Nummer</th><th>Ingeschreven</th><th>Doel</th><th></th></tr>'+races.map(function(r,i){
     return '<tr><td>'+esc(r.d)+'</td><td style="text-align:left"><b>'+esc(r.w)+'</b></td><td style="text-align:left">'+esc(r.n)+'</td><td style="color:var(--cyan);font-weight:800">'+esc(r.ins||'—')+'</td><td>'+esc(r.goal||'—')+'</td><td><button class="btn" data-racedel="'+i+'" style="padding:4px 10px">\\u2715</button></td></tr>';
   }).join('')+'</table>':'<div style="padding:16px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen wedstrijden gepland.</div>';
-  return '<div class="card" style="margin-top:16px"><h2>🏁 Aankomende wedstrijden ('+races.length+')</h2>'+rows
-  +'<div class="inputrow" style="grid-template-columns:1fr 2fr 1fr 1fr 1fr;margin:12px 0 8px"><div class="field">Datum<input id="rcD" type="date" value="2026-12-18"></div><div class="field">Wedstrijd<input id="rcW" placeholder="OBC Sint-Niklaas"></div><div class="field">Nummer<input id="rcN" placeholder="400m wissel"></div><div class="field">Ingeschreven<input id="rcI" placeholder="4:30.91"></div><div class="field">Doel<input id="rcG" placeholder="< 4:30"></div></div><button class="btn primary" id="rcAdd">+ Wedstrijd toevoegen</button></div>';
+  const sel='<select id="rcSel">'+races.map(function(r,i){return '<option value="'+i+'">'+esc(r.d)+' — '+esc(r.n)+'</option>'}).join('')+'</select>';
+  const resForm=races.length?'<div class="inputrow" style="grid-template-columns:1fr 1fr 2fr;margin:12px 0 8px"><div class="field">Wedstrijd'+sel+'</div><div class="field">Totale tijd<input id="rcT" placeholder="4:28.50"></div><div class="field">Splits per 100m (optioneel, ; gescheiden)<input id="rcS" placeholder="1:07,5;1:08,0;1:06,8;1:06,2"></div></div><button class="btn" id="rcRes">🏅 Uitslag invoeren</button>':'';
+  return '<div class="card" style="margin-top:16px"><h2>🏁 Wedstrijden ('+races.length+')</h2>'+rows
+  +'<div class="inputrow" style="grid-template-columns:1fr 2fr 1fr 1fr 1fr;margin:12px 0 8px"><div class="field">Datum<input id="rcD" type="date" value="2026-12-18"></div><div class="field">Wedstrijd<input id="rcW" placeholder="OBC Sint-Niklaas"></div><div class="field">Nummer<input id="rcN" placeholder="400m wissel"></div><div class="field">Ingeschreven<input id="rcI" placeholder="4:30.91"></div><div class="field">Doel<input id="rcG" placeholder="< 4:30"></div></div><button class="btn primary" id="rcAdd">+ Wedstrijd toevoegen</button>'+resForm
+  +(races.some(function(r){return r.res})?progressCard():'')+'</div>';
+}
+function progressCard(){
+  const byNum={};
+  curRaces().forEach(function(r){if(r.res){(byNum[r.n]=byNum[r.n]||[]).push({d:r.d,t:r.res.t})}});
+  const cards=Object.keys(byNum).map(function(n){
+    const list=byNum[n].slice().sort(function(a,b){return a.d.localeCompare(b.d)});
+    const rows=list.map(function(x,i){
+      const prev=i>0?parseTimeStr(list[i-1].t):null;const cur=parseTimeStr(x.t);
+      const delta=(prev&&cur)?(prev-cur):0;
+      return '<tr><td>'+esc(x.d)+'</td><td style="font-weight:800">'+esc(x.t)+'</td><td style="color:'+(delta>0?'var(--cyan)':'var(--muted)')+'">'+(delta>0?('↓ '+delta.toFixed(2).replace('.',',')+'s sneller'):'—')+'</td></tr>';
+    }).join('');
+    return '<div class="card"><h2>📈 '+esc(n)+'</h2><table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Tijd</th><th>Progressie</th></tr>'+rows+'</table></div>';
+  }).join('');
+  return '<div style="margin-top:16px"><h2 style="font:600 18px \'Outfit\',sans-serif;margin:0 0 12px">📊 Progressie per nummer</h2><div class="grid twocol">'+cards+'</div></div>';
 }
 const routes={
  dashboard:function(){
@@ -488,6 +505,26 @@ function bind(){
     };
   }
   if(current==='tijden'){
+    const rs=document.getElementById('rcRes');
+    if(rs)rs.onclick=function(){
+      const races=curRaces();
+      const i=+document.getElementById('rcSel').value;
+      const t=document.getElementById('rcT').value.trim();
+      const secs=parseTimeStr(t);
+      if(!secs){alert('Vul een geldige totale tijd in (bv. 4:28.50).');return}
+      const splits=document.getElementById('rcS').value.split(';').map(function(x){return x.trim()}).filter(Boolean);
+      races[i].res={t:t,splits:splits,at:new Date().toISOString().slice(0,10)};
+      pset('races',races);
+      // auto pbest: match nummer met pbest-rij
+      const num=races[i].n.toLowerCase();
+      const prs=curPrs();
+      const idx=prs.findIndex(function(p){return p[0].toLowerCase().indexOf(num)>=0||num.indexOf(p[0].toLowerCase())>=0});
+      if(idx>=0){
+        const cur=parseTimeStr(prs[idx][1]);
+        if(!cur||secs<cur){prs[idx][1]=t;pset('prs',prs);}
+      }
+      render();
+    };
     const rc=document.getElementById('rcAdd');
     if(rc)rc.onclick=function(){
       const d=document.getElementById('rcD').value,w=document.getElementById('rcW').value.trim(),n=document.getElementById('rcN').value.trim();
