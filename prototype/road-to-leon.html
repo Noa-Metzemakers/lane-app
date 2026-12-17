@@ -78,7 +78,7 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 .bento{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
 .kpi{background:linear-gradient(145deg,#141f34,#0f1828);border:1px solid #2b3851;border-radius:18px;padding:16px 18px;position:relative;overflow:hidden}
 .kpi .lab{font-size:11px;color:#a7b6cd;font-weight:800;text-transform:uppercase;letter-spacing:1px}
-.kpi .val{font:800 30px 'Outfit',sans-serif;margin-top:6px}
+.kpi .val{font:800 36px 'Outfit',sans-serif;margin-top:6px}
 .kpi .sub{font-size:11px;color:var(--muted);margin-top:2px}
 .kpi.c1 .val{color:var(--cyan)}.kpi.c2 .val{color:var(--purple)}.kpi.c3 .val{color:var(--yellow)}.kpi.c4 .val{color:#ff8e9d}
 .kpi svg{position:absolute;right:8px;bottom:8px;opacity:.5}
@@ -88,6 +88,10 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 .bars .bar{flex:1;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#8d8bff,#4a48a8);min-height:4px;position:relative}
 .bars .bar span{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
 .bars .bar.hot{background:linear-gradient(180deg,#56e4db,#2b7f8c)}
+.chartwrap{position:relative}
+.charttip{position:absolute;display:none;pointer-events:none;background:#fff;color:#101828;border-radius:10px;padding:8px 11px;font-size:11px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:50;white-space:nowrap}
+.charttip b{color:#0e9aa8}
+.pt{cursor:pointer}
 .mobileNav{display:none}
 .backLane{display:none}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
@@ -233,13 +237,15 @@ function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">
 function fmtTime(sec){const m=Math.floor(sec/60),r=sec-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',').padStart(m?5:4,'0')}
 function parseTimeStr(t){if(!t)return null;const m=String(t).replace(',','.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);if(!m)return null;return (m[1]?+m[1]*60:0)+ +m[2]}
 function nextRace(){const t=new Date().toISOString().slice(0,10);return curRaces().filter(function(r){return r.d>=t}).sort(function(a,b){return a.d.localeCompare(b.d)})[0]||null}
+function rtlBindHover(){document.querySelectorAll('.chartwrap').forEach(function(wrap){if(wrap.dataset.bound)return;wrap.dataset.bound=1;const tip=wrap.querySelector('.charttip');wrap.querySelectorAll('.pt').forEach(function(c){c.addEventListener('mousemove',function(ev){const r=wrap.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(ev.clientX-r.left+14,r.width-160)+'px';tip.style.top=Math.max(0,ev.clientY-r.top-14)+'px';tip.innerHTML=c.dataset.tip});c.addEventListener('mouseleave',function(){tip.style.display='none'})})})}
 function weightChart(){
   const w=weights();if(!w.length)return '<p class="muted" style="font-size:12px">Nog geen gewicht ingegeven.</p>';
   const W=560,H=150,P=8,min=Math.min.apply(null,w.map(function(x){return x.w}))-1,max=Math.max.apply(null,w.map(function(x){return x.w}))+1;
   const pts=w.slice(-14).map(function(x,i,a){const px=P+i*(W-2*P)/Math.max(1,a.length-1);const py=H-P-((x.w-min)/(max-min||1))*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)});
   const line=pts.join(' ');
   const area='M'+P+','+H+' L'+pts.join(' L')+' L'+(W-P)+','+H+' Z';
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:150px;margin-top:8px"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56e4db" stop-opacity=".45"/><stop offset="1" stop-color="#56e4db" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#wg)"/><polyline points="'+line+'" fill="none" stroke="#56e4db" stroke-width="2.5" stroke-linecap="round"/>'+pts.map(function(p,i){const xy=p.split(',');return '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="3.5" fill="#0b1020" stroke="#56e4db" stroke-width="2"/>'}).join('')+'</svg>';
+  const wl=w.slice(-14);
+  return '<div class="chartwrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:150px;margin-top:8px"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56e4db" stop-opacity=".45"/><stop offset="1" stop-color="#56e4db" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#wg)"/><polyline points="'+line+'" fill="none" stroke="#56e4db" stroke-width="2.5" stroke-linecap="round"/>'+pts.map(function(p,i){const xy=p.split(',');return '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="3.5" fill="#0b1020" stroke="#56e4db" stroke-width="2"/><circle class="pt" data-tip="<b>'+esc(wl[i].d)+'</b><br>gewicht: <b>'+wl[i].w+' kg</b>" cx="'+xy[0]+'" cy="'+xy[1]+'" r="12" fill="transparent"/>'}).join('')+'</svg><div class="charttip"></div></div>';
 }
 function raceModeCard(){
   const r=nextRace();
@@ -296,7 +302,7 @@ const routes={
   const len=pget('lengte',null);
   const today=new Date().toISOString().slice(0,10);
   const tk=mealTotals(mealsLog()[today]||[]);
-  const kcalBars=MEALS.map(function(m,i){const on=(mealsLog()[today]||[]).indexOf(i)>=0;return '<div class="bar '+(on?'hot':'')+'" style="height:'+Math.max(6,m.k/950*64)+'px"><span>'+m.k+'</span></div>'}).join('');
+  const kcalBars=MEALS.map(function(m,i){const on=(mealsLog()[today]||[]).indexOf(i)>=0;return '<div class="bar '+(on?'hot':'')+' pt" data-tip="<b>'+esc(m.n)+'</b><br>'+m.k+' kcal · '+m.p+' g eiwit" style="height:'+Math.max(6,m.k/950*64)+'px"><span>'+m.k+'</span></div>'}).join('');
   return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel 72 kg':'')+' lactaattest 30/10/2026')
   +raceModeCard()
   +'<div class="bento">'
@@ -632,7 +638,7 @@ function render(){
   sel.innerHTML=profiles().map(function(p){return '<option value="'+p.id+'" '+(p.id===activeProf()?'selected':'')+'>'+esc(p.name)+'</option>'}).join('');
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
   document.querySelectorAll('#mobileNav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
-  document.getElementById('main').innerHTML=routes[current]();
+  document.getElementById('main').innerHTML=routes[current]();rtlBindHover();
   bind();
 }
 
