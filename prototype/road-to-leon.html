@@ -89,7 +89,7 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 .bars .bar span{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
 .bars .bar.hot{background:linear-gradient(180deg,#56e4db,#2b7f8c)}
 .chartwrap{position:relative}
-.charttip{position:absolute;display:none;pointer-events:none;background:#fff;color:#101828;border-radius:10px;padding:8px 11px;font-size:11px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:50;white-space:nowrap}
+.charttip{position:absolute;display:none;pointer-events:none;background:#fff;color:#101828;border-radius:14px;padding:13px 16px;font-size:14px;line-height:1.6;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:50;white-space:nowrap}
 .charttip b{color:#0e9aa8}
 .pt{cursor:pointer}
 .btn,.miniBtn,.pill,.l28-btn,.zonebtn,.chip,.l28-tag,.laneBadge{backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px rgba(0,0,0,.28);transition:transform .12s ease,box-shadow .12s ease}
@@ -115,7 +115,7 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="logo" style="display:flex;align-items:center;gap:11px;padding:2px 6px"><img src="icons/rtl-logo.png" alt="Road to Leon" style="width:64px;height:64px;border-radius:14px;object-fit:cover"><div style="font:800 26px 'Outfit',sans-serif;letter-spacing:2px">ROAD TO <span style="color:var(--cyan)">LEON</span></div></div>
+    <div class="logo" style="padding:2px 6px 10px"><img src="icons/rtl-logo.png" alt="Road to Leon" style="width:100%;height:auto;border-radius:16px;display:block"><div style="font:800 24px 'Outfit',sans-serif;letter-spacing:2px;margin-top:10px;text-align:center">ROAD TO <span style="color:var(--cyan)">LEON</span></div></div>
     <div class="tagline">PROTOTYPE · 2026-2027</div>
     <div class="profsel" style="display:flex;gap:6px"><select id="profSel" title="Profiel" style="flex:1"></select><button class="btn" id="profAdd" title="Nieuw profiel aanmaken" style="padding:10px 12px">+</button></div>
     <nav id="nav" class="nav"></nav>
@@ -263,10 +263,10 @@ function progressFor(num){
 }
 function sparkline(list){
   if(!list.length)return '<span class="muted">nog geen uitslagen</span>';
-  const vals=list.map(x=>parseTimeStr(x.t)||0);const W=150,H=40,P=6;
+  const vals=list.map(x=>parseTimeStr(x.t)||0);const W=210,H=52,P=6;
   const min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
   const pts=vals.map((v,i)=>{const px=P+i*(W-2*P)/Math.max(1,vals.length-1);const py=H-P-((max-v)/(max-min||1))*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)});
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:150px;height:40px"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="2.5" stroke-linecap="round"/>'+pts.map(p=>{const xy=p.split(',');return '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="3" fill="#0b1020" stroke="#56e4db" stroke-width="1.5"/>'}).join('')+'</svg>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:210px;height:52px"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="2.5" stroke-linecap="round"/>'+pts.map(p=>{const xy=p.split(',');return '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="3" fill="#0b1020" stroke="#56e4db" stroke-width="1.5"/>'}).join('')+'</svg>';
 }
 function rtlRowTip(){
   let rt=document.getElementById('rowtip');
@@ -277,7 +277,7 @@ function rtlRowTip(){
       const list=progressFor(el.dataset.num);
       rt.innerHTML='<b>'+esc(el.dataset.num)+'</b><br>'+sparkline(list)+list.map(x=>'<div>'+esc(x.d)+' — <b>'+esc(x.t)+'</b>'+(x.course&&x.course!=='race'?' <span class="pill" style="font-size:9px;padding:1px 6px">'+x.course+'</span>':'')+'</div>').join('');
       rt.style.display='block';
-      rt.style.left=Math.min(ev.clientX+14,window.innerWidth-180)+'px';
+      rt.style.left=Math.min(ev.clientX+16,window.innerWidth-240)+'px';
       rt.style.top=Math.min(ev.clientY+14,window.innerHeight-140)+'px';
     };
     el.addEventListener('mousemove',show);
