@@ -1,6 +1,6 @@
 {
-  "name": "Road To Leon",
-  "short_name": "Road To Leon",
+  "name": "Road to Leon",
+  "short_name": "RTL",
   "description": "Noa's personal zwem- & krachtschema: voeding, gewicht, training, paces en pbests",
   "start_url": "road-to-leon.html",
   "scope": "./",
@@ -8,7 +8,11 @@
   "background_color": "#080d19",
   "theme_color": "#0b1020",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "icons/rtl-logo.png",
+      "sizes": "1666x1332",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
