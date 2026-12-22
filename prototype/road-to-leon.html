@@ -249,6 +249,36 @@ function weightBars(){return weights().slice(-10).map(function(x){return '<div c
 function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>'}
 
 function fmtTime(sec){const m=Math.floor(sec/60),r=sec-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',').padStart(m?5:4,'0')}
+function progressFor(num){
+  const n=num.toLowerCase();
+  return curRaces().filter(function(r){return r.res&&(r.n.toLowerCase().indexOf(n)>=0||n.indexOf(r.n.toLowerCase())>=0)})
+    .map(function(r){return {d:r.d,t:r.res.t}}).sort(function(a,b){return a.d.localeCompare(b.d)});
+}
+function sparkline(list){
+  if(!list.length)return '<span class="muted">nog geen uitslagen</span>';
+  const vals=list.map(x=>parseTimeStr(x.t)||0);const W=150,H=40,P=6;
+  const min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+  const pts=vals.map((v,i)=>{const px=P+i*(W-2*P)/Math.max(1,vals.length-1);const py=H-P-((max-v)/(max-min||1))*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)});
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:150px;height:40px"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="2.5" stroke-linecap="round"/>'+pts.map(p=>{const xy=p.split(',');return '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="3" fill="#0b1020" stroke="#56e4db" stroke-width="1.5"/>'}).join('')+'</svg>';
+}
+function rtlRowTip(){
+  let rt=document.getElementById('rowtip');
+  if(!rt){rt=document.createElement('div');rt.id='rowtip';rt.className='charttip';rt.style.position='fixed';rt.style.zIndex=99;document.body.appendChild(rt)}
+  document.querySelectorAll('[data-num]').forEach(function(el){
+    if(el.dataset.rtbound)return;el.dataset.rtbound=1;
+    const show=function(ev){
+      const list=progressFor(el.dataset.num);
+      rt.innerHTML='<b>'+esc(el.dataset.num)+'</b><br>'+sparkline(list)+list.map(x=>'<div>'+esc(x.d)+' — <b>'+esc(x.t)+'</b></div>').join('');
+      rt.style.display='block';
+      rt.style.left=Math.min(ev.clientX+14,window.innerWidth-180)+'px';
+      rt.style.top=Math.min(ev.clientY+14,window.innerHeight-140)+'px';
+    };
+    el.addEventListener('mousemove',show);
+    el.addEventListener('mouseenter',show);
+    el.addEventListener('mouseleave',function(){rt.style.display='none'});
+    el.addEventListener('click',function(ev){show(ev);setTimeout(function(){rt.style.display='none'},4000)});
+  });
+}
 function parseTimeStr(t){if(!t)return null;const m=String(t).replace(',','.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);if(!m)return null;return (m[1]?+m[1]*60:0)+ +m[2]}
 function nextRace(){const t=new Date().toISOString().slice(0,10);return curRaces().filter(function(r){return r.d>=t}).sort(function(a,b){return a.d.localeCompare(b.d)})[0]||null}
 function rtlBindHover(){document.querySelectorAll('.chartwrap').forEach(function(wrap){if(wrap.dataset.bound)return;wrap.dataset.bound=1;const tip=wrap.querySelector('.charttip');wrap.querySelectorAll('.pt').forEach(function(c){c.addEventListener('mousemove',function(ev){const r=wrap.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(ev.clientX-r.left+14,r.width-160)+'px';tip.style.top=Math.max(0,ev.clientY-r.top-14)+'px';tip.innerHTML=c.dataset.tip});c.addEventListener('mouseleave',function(){tip.style.display='none'})})})}
@@ -285,7 +315,7 @@ function raceModeCard(){
 function raceCard(){
   const races=curRaces();
   const rows=races.length?'<table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Wedstrijd</th><th style="text-align:left">Nummer</th><th>Ingeschreven</th><th>Doel</th><th></th></tr>'+races.map(function(r,i){
-    return '<tr><td>'+esc(r.d)+'</td><td style="text-align:left"><b>'+esc(r.w)+'</b></td><td style="text-align:left">'+esc(r.n)+'</td><td style="color:var(--cyan);font-weight:800">'+esc(r.ins||'—')+'</td><td>'+esc(r.goal||'—')+'</td><td><button class="btn" data-racedel="'+i+'" style="padding:4px 10px">\\u2715</button></td></tr>';
+    return '<tr data-num="'+esc(r.n)+'"><td>'+esc(r.d)+'</td><td style="text-align:left"><b>'+esc(r.w)+'</b></td><td style="text-align:left">'+esc(r.n)+'</td><td style="color:var(--cyan);font-weight:800">'+esc(r.ins||'—')+'</td><td>'+esc(r.goal||'—')+'</td><td><button class="btn" data-racedel="'+i+'" style="padding:4px 10px">\\u2715</button></td></tr>';
   }).join('')+'</table>':'<div style="padding:16px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen wedstrijden gepland.</div>';
   const sel='<select id="rcSel">'+races.map(function(r,i){return '<option value="'+i+'">'+esc(r.d)+' — '+esc(r.n)+'</option>'}).join('')+'</select>';
   const resForm=races.length?'<div class="inputrow" style="grid-template-columns:1fr 1fr 2fr;margin:12px 0 8px"><div class="field">Wedstrijd'+sel+'</div><div class="field">Totale tijd<input id="rcT" placeholder="4:28.50"></div><div class="field">Splits per 100m (optioneel, ; gescheiden)<input id="rcS" placeholder="1:07,5;1:08,0;1:06,8;1:06,2"></div></div><button class="btn" id="rcRes">🏅 Uitslag invoeren</button>':'';
@@ -428,7 +458,7 @@ const routes={
  tijden:function(){
   const prs=curPrs();
   const rows=prs.length?'<table><tr><th style="text-align:left">Nummer</th><th>50m bad (LC)</th><th>25m bad (SC)</th><th></th></tr>'+prs.map(function(p,i){
-    return '<tr><td style="text-align:left"><b>'+esc(p[0])+'</b></td><td style="color:var(--cyan);font-weight:800">'+esc(p[1])+'</td><td>'+esc(p[2])+'</td><td><button class="btn" data-prdel="'+i+'" style="padding:4px 10px">\u2715</button></td></tr>';
+    return '<tr data-num="'+esc(p[0])+'"><td style="text-align:left"><b>'+esc(p[0])+'</b></td><td style="color:var(--cyan);font-weight:800">'+esc(p[1])+'</td><td>'+esc(p[2])+'</td><td><button class="btn" data-prdel="'+i+'" style="padding:4px 10px">\u2715</button></td></tr>';
   }).join('')+'</table>':'<div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed #38455e;border-radius:14px">Nog geen pbests voor '+esc(profName())+'. Voeg ze hieronder toe.</div>';
   return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Voeg je tijden toe of verwijder ze per profiel')
   +'<div class="card"><h2>Pbest toevoegen</h2><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:8px"><div class="field">Nummer<input id="prN" placeholder="bv. 100m vrije slag" maxlength="60"></div><div class="field">50m bad (LC)<input id="prLC" placeholder="53.88"></div><div class="field">25m bad (SC)<input id="prSC" placeholder="53.58"></div></div><button class="btn primary" id="prAdd">+ Pbest toevoegen</button></div>'
@@ -652,7 +682,7 @@ function render(){
   sel.innerHTML=profiles().map(function(p){return '<option value="'+p.id+'" '+(p.id===activeProf()?'selected':'')+'>'+esc(p.name)+'</option>'}).join('');
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
   document.querySelectorAll('#mobileNav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
-  document.getElementById('main').innerHTML=routes[current]();rtlBindHover();
+  document.getElementById('main').innerHTML=routes[current]();rtlBindHover();rtlRowTip();
   bind();
 }
 
