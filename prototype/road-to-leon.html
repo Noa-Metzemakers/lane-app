@@ -283,7 +283,7 @@ function rtlRowTip(){
     el.addEventListener('mousemove',show);
     el.addEventListener('mouseenter',show);
     el.addEventListener('mouseleave',function(){rt.style.display='none'});
-    el.addEventListener('click',function(ev){show(ev);setTimeout(function(){rt.style.display='none'},4000)});
+    el.addEventListener('click',function(){selNum=el.dataset.num;current='nummer';render();window.scrollTo(0,0)});
   });
 }
 function parseTimeStr(t){if(!t)return null;const m=String(t).replace(',','.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);if(!m)return null;return (m[1]?+m[1]*60:0)+ +m[2]}
@@ -344,6 +344,14 @@ function progressCard(){
   }).join('');
   return '<div style="margin-top:16px"><h2 style="font:600 18px \'Outfit\',sans-serif;margin:0 0 12px">📊 Progressie per nummer</h2><div class="grid twocol">'+cards+'</div></div>';
 }
+function bigChart(list){
+  if(!list.length)return '<p class="muted" style="font-size:12px">Nog geen data.</p>';
+  const vals=list.map(x=>parseTimeStr(x.t)||0);const W=760,H=220,P=14;
+  const min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+  const pts=vals.map((v,i)=>{const px=P+i*(W-2*P)/Math.max(1,vals.length-1);const py=H-P-((max-v)/(max-min||1))*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)});
+  const area='M'+P+','+H+' L'+pts.join(' L')+' L'+(W-P)+','+H+' Z';
+  return '<div class="chartwrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:220px"><defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56e4db" stop-opacity=".4"/><stop offset="1" stop-color="#56e4db" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#bg1)"/><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="3" stroke-linecap="round"/>'+pts.map((p,i)=>{const xy=p.split(',');return '<circle class="pt" data-tip="<b>'+esc(list[i].d)+'</b><br>'+esc(list[i].t)+(list[i].course&&list[i].course!=='race'?' ('+list[i].course+')':'')+'" cx="'+xy[0]+'" cy="'+xy[1]+'" r="11" fill="transparent"/><circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="4" fill="#0b1020" stroke="#56e4db" stroke-width="2"/>'}).join('')+'</svg><div class="charttip"></div></div>';
+}
 const routes={
  dashboard:function(){
   const w=weights(), last=w[w.length-1]||{w:'—'};
@@ -367,6 +375,38 @@ const routes={
   +'<div class="chartcard"><h2>🍽️ Maaltijden vandaag</h2><p class="muted" style="font-size:12px;margin:0">'+tk.k+' / ~4000 kcal · '+tk.p+' / ~130 g eiwit</p><div class="bars">'+kcalBars+'</div><p class="muted" style="font-size:11px;margin-top:22px">cyaan = gelogd</p></div>'
   +'</div>'
   +'<div class="card" style="margin-top:16px"><h2>Vandaag · '+day.d+'</h2>'+blocksHtml(day.blocks)+'</div>';
+ },
+ nummer:function(){
+  const list=progressFor(selNum||'');
+  const pr=curPrs().find(function(p){return p[0]===selNum});
+  const times=list.map(function(x){return parseTimeStr(x.t)||0});
+  const best=times.length?Math.min.apply(null,times):null;
+  const first=times.length?times[0]:null;
+  const perSeason={};
+  list.forEach(function(x){const y=x.d.slice(0,4);(perSeason[y]=perSeason[y]||[]).push(parseTimeStr(x.t)||0)});
+  const seasonRows=Object.keys(perSeason).sort().map(function(y){
+    const b=Math.min.apply(null,perSeason[y]);
+    const f=function(s){const m=Math.floor(s/60),r=s-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',')};
+    return '<tr><td>'+y+'</td><td style="font-weight:800;color:var(--cyan)">'+f(b)+'</td><td>'+perSeason[y].length+'</td></tr>';
+  }).join('');
+  const rows=list.slice().reverse().map(function(x,i,arr){
+    const prev=arr[i+1];const delta=(prev&&parseTimeStr(prev.t))?(parseTimeStr(prev.t)-parseTimeStr(x.t)):0;
+    return '<tr><td>'+esc(x.d)+'</td><td style="font-weight:800">'+esc(x.t)+'</td><td>'+(x.course&&x.course!=='race'?'<span class="pill" style="font-size:9px">'+x.course+'</span>':'')+'</td><td style="color:'+(delta>0?'var(--cyan)':'var(--muted)')+'">'+(delta>0?'↓ '+delta.toFixed(2).replace('.',',')+'s':(delta<0?'↑ '+(-delta).toFixed(2).replace('.',',')+'s':'—'))+'</td></tr>';
+  }).join('');
+  const splits=curRaces().filter(function(r){return r.res&&r.n===selNum&&r.res.splits&&r.res.splits.length}).map(function(r){return r.res.splits});
+  return head('Nummer · '+esc(selNum||'?'),esc(selNum||'?'),'Volledige historiek — klik op een punt voor de exacte waarde')
+  +'<p style="margin-bottom:14px"><button class="btn" id="numBack">← Terug naar Tijden</button></p>'
+  +'<div class="grid twocol">'
+  +'<div class="chartcard"><h2>📈 Progressie ('+list.length+' times)</h2>'+bigChart(list)+'</div>'
+  +'<div class="chartcard"><h2>🏆 Samenvatting</h2>'
+  +'<div class="bento" style="grid-template-columns:repeat(2,1fr);margin:0">'
+  +'<div class="kpi c1"><div class="lab">Pbest (snelste)</div><div class="val">'+(best? (function(s){const m=Math.floor(s/60),r=s-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',')})(best):'—')+'</div><div class="sub">'+(pr?('LC '+pr[1]+' · SC '+pr[2]):'')+'</div></div>'
+  +'<div class="kpi c3"><div class="lab">Eerste tijd</div><div class="val" style="font-size:22px">'+(first? (function(s){const m=Math.floor(s/60),r=s-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',')})(first):'—')+'</div><div class="sub">'+(list.length>1?('verbetering: '+((first-best)>0?('↓ '+((first-best).toFixed(2)).replace('.',',')+'s'):'—')):'')+'</div></div>'
+  +'</div>'
+  +'<h2 style="font:600 15px \'Outfit\',sans-serif;margin:16px 0 8px">Beste per seizoen</h2><table><tr><th style="text-align:left">Seizoen</th><th style="text-align:left">Beste</th><th>Aantal</th></tr>'+(seasonRows||'<tr><td colspan="3" class="muted">—</td></tr>')+'</table>'
+  +(splits.length?'<h2 style="font:600 15px \'Outfit\',sans-serif;margin:16px 0 8px">Splits (laatste wedstrijd)</h2><p>'+esc(splits[splits.length-1].join(' · '))+'</p>':'')
+  +'</div></div>'
+  +'<div class="card" style="margin-top:16px"><h2>Alle tijden (nieuwste eerst)</h2><table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Tijd</th><th>Baan</th><th>Progressie</th></tr>'+rows+'</table></div>';
  },
  week:function(){
   const wk=curWeek()||WEEK;
@@ -505,7 +545,7 @@ const routes={
 };
 
 const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['instellingen','⚙️','Instellingen']];
-let current='dashboard';
+let current='dashboard';let selNum=null;
 
 function bind(){
   if(current==='voeding'){
@@ -572,6 +612,10 @@ function bind(){
     };
     const skip=document.getElementById('suSkip');
     if(skip)skip.onclick=function(){pset('onboarded',true);current='dashboard';render();};
+  }
+  if(current==='nummer'){
+    const nb=document.getElementById('numBack');
+    if(nb)nb.onclick=function(){current='tijden';render()};
   }
   if(current==='week'){
     const we=document.getElementById('weekEdit');
