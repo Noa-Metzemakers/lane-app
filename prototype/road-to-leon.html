@@ -344,13 +344,20 @@ function progressCard(){
   }).join('');
   return '<div style="margin-top:16px"><h2 style="font:600 18px \'Outfit\',sans-serif;margin:0 0 12px">📊 Progressie per nummer</h2><div class="grid twocol">'+cards+'</div></div>';
 }
+const WR_BASE={'50m vrije slag':20.91,'100m vrije slag':46.40,'200m vrije slag':102.00,'400m vrije slag':220.07,'800m vrije slag':440.46,'1500m vrije slag':870.67,'50m rugslag':24.00,'100m rugslag':51.60,'200m rugslag':110.18,'50m schoolslag':25.95,'100m schoolslag':56.88,'200m schoolslag':125.48,'50m vlinderslag':22.27,'100m vlinderslag':49.45,'200m vlinderslag':110.34,'100m wisselslag':52.06,'200m wisselslag':114.00,'400m wisselslag':242.50};
+function finaPts(num,t){const b=WR_BASE[num];if(!b)return null;const s=parseTimeStr(t);if(!s)return null;return Math.round(1000*Math.pow(b/s,3))}
+function rudolphPts(num,t){const b=WR_BASE[num];if(!b)return null;const s=parseTimeStr(t);if(!s)return null;return Math.round(1000*Math.pow(b*1.10/s,3))}
+function finaTimeForPts(num,pts){const b=WR_BASE[num];if(!b)return null;return b/Math.cbrt(pts/1000)}
 function bigChart(list){
   if(!list.length)return '<p class="muted" style="font-size:12px">Nog geen data.</p>';
   const vals=list.map(x=>parseTimeStr(x.t)||0);const W=760,H=220,P=14;
   const min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
   const pts=vals.map((v,i)=>{const px=P+i*(W-2*P)/Math.max(1,vals.length-1);const py=H-P-((max-v)/(max-min||1))*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)});
   const area='M'+P+','+H+' L'+pts.join(' L')+' L'+(W-P)+','+H+' Z';
-  return '<div class="chartwrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:220px"><defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56e4db" stop-opacity=".4"/><stop offset="1" stop-color="#56e4db" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#bg1)"/><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="3" stroke-linecap="round"/>'+pts.map((p,i)=>{const xy=p.split(',');return '<circle class="pt" data-tip="<b>'+esc(list[i].d)+'</b><br>'+esc(list[i].t)+(list[i].course&&list[i].course!=='race'?' ('+list[i].course+')':'')+'" cx="'+xy[0]+'" cy="'+xy[1]+'" r="11" fill="transparent"/><circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="4" fill="#0b1020" stroke="#56e4db" stroke-width="2"/>'}).join('')+'</svg><div class="charttip"></div></div>';
+  const base=WR_BASE[selNum];
+  let refLines='';
+  if(base){[700,800,900,1000].forEach(function(pts){const tSec=finaTimeForPts(selNum,pts);const py=H-P-((max-tSec)/(max-min||1))*(H-2*P);if(py>P&&py<H-P){refLines+='<line x1="'+P+'" y1="'+py+'" x2="'+(W-P)+'" y2="'+py+'" stroke="#a598ff" stroke-width="1" stroke-dasharray="5 4"/><text x="'+(W-P-6)+'" y="'+(py-4)+'" fill="#a598ff" font-size="10" text-anchor="end">'+pts+' FINA</text>'}})}
+  return '<div class="chartwrap"><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:220px">'+refLines+'<defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56e4db" stop-opacity=".4"/><stop offset="1" stop-color="#56e4db" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#bg1)"/><polyline points="'+pts.join(' ')+'" fill="none" stroke="#56e4db" stroke-width="3" stroke-linecap="round"/>'+pts.map((p,i)=>{const xy=p.split(',');return '<circle class="pt" data-tip="<b>'+esc(list[i].d)+'</b><br>'+esc(list[i].t)+(list[i].course&&list[i].course!=='race'?' ('+list[i].course+')':'')+'" cx="'+xy[0]+'" cy="'+xy[1]+'" r="11" fill="transparent"/><circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="4" fill="#0b1020" stroke="#56e4db" stroke-width="2"/>'}).join('')+'</svg><div class="charttip"></div></div>';
 }
 const routes={
  dashboard:function(){
@@ -399,6 +406,10 @@ const routes={
   +'<div class="grid twocol">'
   +'<div class="chartcard"><h2>📈 Progressie ('+list.length+' times)</h2>'+bigChart(list)+'</div>'
   +'<div class="chartcard"><h2>🏆 Samenvatting</h2>'
+  +(WR_BASE[selNum]&&best?'<div class="bento" style="grid-template-columns:repeat(2,1fr);margin:0 0 14px">'
+  +'<div class="kpi c2"><div class="lab">FINA punten (pbest)</div><div class="val">'+finaPts(selNum,list[list.length-1]?list.reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t:'')+'</div><div class="sub">groot bad · 1000 = basis</div></div>'
+  +'<div class="kpi c4"><div class="lab">Rudolph punten (pbest)</div><div class="val">'+rudolphPts(selNum,list.reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t)+'</div><div class="sub">groot bad · indicatief</div></div>'
+  +'</div><p class="muted" style="font-size:11px">Paarse stippellijnen in de grafiek = FINA-niveaus 700/800/900/1000. Alleen voor groot bad.</p>':'')+
   +'<div class="bento" style="grid-template-columns:repeat(2,1fr);margin:0">'
   +'<div class="kpi c1"><div class="lab">Pbest (snelste)</div><div class="val">'+(best? (function(s){const m=Math.floor(s/60),r=s-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',')})(best):'—')+'</div><div class="sub">'+(pr?('LC '+pr[1]+' · SC '+pr[2]):'')+'</div></div>'
   +'<div class="kpi c3"><div class="lab">Eerste tijd</div><div class="val" style="font-size:22px">'+(first? (function(s){const m=Math.floor(s/60),r=s-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',')})(first):'—')+'</div><div class="sub">'+(list.length>1?('verbetering: '+((first-best)>0?('↓ '+((first-best).toFixed(2)).replace('.',',')+'s'):'—')):'')+'</div></div>'
