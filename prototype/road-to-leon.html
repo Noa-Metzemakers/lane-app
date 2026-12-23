@@ -131,7 +131,7 @@ td input{width:64px;background:var(--bg);border:1px solid var(--line);color:var(
 @media(max-width:700px){
   .shell{display:block}.side{display:none}main{padding:22px 16px 120px}
   .week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}
-  .mobileNav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:var(--sidebar);border-top:1px solid var(--line);padding:7px 4px max(7px,env(safe-area-inset-bottom));z-index:5}
+  .mobileNav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(9,1fr);gap:2px;background:var(--sidebar);border-top:1px solid var(--line);padding:7px 4px max(7px,env(safe-area-inset-bottom));z-index:5}
   .mobileNav button{min-width:0;background:none;border:0;color:var(--muted);font-size:9px;display:grid;gap:2px;justify-items:center;padding:4px 0}
   .mobileNav button.active{color:var(--accent)}
   .mobileNav span{font-size:17px}
@@ -275,20 +275,20 @@ const WEEK=[
 ];
 
 const MEALS=[
- {n:'Ontbijt: 2 petit suisse + granola/cornflakes',k:420,p:22},
- {n:'Klein ontbijt: pain perdu + koffie',k:550,p:14},
- {n:'Middag: bord vlees + groenten + féculants (vol)',k:850,p:45},
- {n:'Pre-training: bord (minder vol)',k:600,p:32},
- {n:'Avondeten: goed gevuld bord',k:950,p:48},
- {n:'Extra snack: shake / noten / yoghurt',k:350,p:18}
+ {n:'Ontbijt: 2 petit suisse + granola/cornflakes',k:420,p:22,c:60,f:12},
+ {n:'Klein ontbijt: pain perdu + koffie',k:550,p:14,c:70,f:18},
+ {n:'Middag: bord vlees + groenten + f\u00e9culants (vol)',k:850,p:45,c:90,f:30},
+ {n:'Pre-training: bord (minder vol)',k:600,p:32,c:65,f:18},
+ {n:'Avondeten: goed gevuld bord',k:950,p:48,c:100,f:32},
+ {n:'Extra snack: shake / noten / yoghurt',k:350,p:18,c:40,f:12}
 ];
 
 const FOODS=[
- ['Petit suisse (per stuk)',60,4],['Granola/cornflakes kom',180,5],['Ei (per stuk)',70,6],
- ['Havermout met banaan',480,16],['Pain perdu (2 sneetjes)',550,14],['Koffie met melk',40,2],
- ['Kipfilet (100 g)',165,31],['Zalm/vis (150 g)',300,34],['Rijst/pasta (bord, gekookt)',260,6],
- ['Biefstuk (150 g)',280,40],['Groenten (bord)',80,4],['Aardappelen (bord)',200,4],
- ['Yoghurt (potje)',100,5],['Shake (eiwitshake)',250,25],['Noten (handje)',170,5],['Appel/banaan',90,1]
+ ['Petit suisse (per stuk)',60,4,6,2],['Granola/cornflakes kom',180,5,28,6],['Ei (per stuk)',70,6,1,5],
+ ['Havermout met banaan',480,16,80,9],['Pain perdu (2 sneetjes)',550,14,70,20],['Koffie met melk',40,2,4,1],
+ ['Kipfilet (100 g)',165,31,0,3],['Zalm/vis (150 g)',300,34,0,18],['Rijst/pasta (bord, gekookt)',260,6,45,2],
+ ['Biefstuk (150 g)',280,40,0,18],['Groenten (bord)',80,4,12,1],['Aardappelen (bord)',200,4,45,0],
+ ['Yoghurt (potje)',100,5,15,3],['Shake (eiwitshake)',250,25,30,4],['Noten (handje)',170,5,6,14],['Appel/banaan',90,1,23,0]
 ];
 
 const PRS_DEFAULT=[
@@ -348,6 +348,112 @@ const onboarded=function(){return pget('onboarded',activeProf()==='noa'?true:fal
 const weights=function(){const d={noa:[{d:'2026-11-30',w:65}],zus:[]};return pget('weights',d[activeProf()]||[])};
 const mealsLog=function(){return pget('meals',{})};
 const strengthDone=function(){return pget('strength',{})};
+const goalWeight=function(){return Number(pget('goalWeight',72))||72};
+const nutGoals=function(){return pget('nutGoals',{k:4000,p:130,c:500,f:110})};
+const sleepLog=function(){return pget('sleep',[])};
+const goalsList=function(){return pget('goals',[])};
+const notifsRead=function(){return pget('notifsRead',{})};
+function avgOf(arr){return arr.length?arr.reduce(function(a,b){return a+Number(b)||0},0)/arr.length:0}
+function weekKeyOf(d){const dt=new Date(d+'T12:00:00');const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);return dt.toISOString().slice(0,10)}
+function weekDaysOf(d){const ws=weekKeyOf(d);return Array.from({length:7},function(_,i){const x=new Date(ws+'T12:00:00');x.setDate(x.getDate()+i);return x.toISOString().slice(0,10)})}
+function donutSvg(parts,centerLabel){
+  const tot=parts.reduce(function(a,p){return a+(p.val||0)},0);
+  if(!tot)return '<p class="muted" style="font-size:12px">Nog geen data.</p>';
+  const R=44,C=2*Math.PI*R;let off=0;
+  const segs=parts.map(function(p){const fr=(p.val||0)/tot;const s='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="'+p.color+'" stroke-width="15" stroke-dasharray="'+Math.max(0,fr*C-1).toFixed(1)+' '+(C-fr*C+1).toFixed(1)+'" stroke-dashoffset="'+(-off*C).toFixed(1)+'" transform="rotate(-90 60 60)"/>';off+=fr;return s}).join('');
+  return '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><svg viewBox="0 0 120 120" style="width:128px;height:128px;flex:none">'+segs+'<text x="60" y="58" text-anchor="middle" fill="#F1F5FC" font-size="18" font-weight="800">'+centerLabel+'</text></svg><div style="font-size:12px">'+parts.map(function(p){return '<div style="display:flex;align-items:center;gap:7px;margin:3px 0"><span style="width:9px;height:9px;border-radius:3px;background:'+p.color+';display:inline-block"></span><span class="muted">'+esc(p.label)+'</span>&nbsp;<b>'+Math.round(p.val||0)+' g</b></div>'}).join('')+'</div></div>';
+}
+function perfScore(){
+  const cats=[];
+  const w=weights();const gw=goalWeight();
+  if(w.length>=1&&w[w.length-1].w){const last=Number(w[w.length-1].w);const first=w.length>1?Number(w[0].w):last;
+    let p=gw>first?Math.min(100,Math.max(0,(last-first)/(gw-first)*100)):Math.min(100,Math.max(0,(first-last)/Math.max(0.1,first-gw)*100));
+    cats.push({label:'Gewicht',val:Math.round(p),detail:last+' kg \u2192 '+gw+' kg'});}
+  const ml=mealsLog();const dk=Object.keys(ml).slice(-7);
+  if(dk.length){const ng=nutGoals();const ka=avgOf(dk.map(function(d){return mealTotals(ml[d]||[]).k}));
+    cats.push({label:'Voeding',val:Math.round(Math.min(100,ka/ng.k*100)),detail:Math.round(ka)+' / '+ng.k+' kcal gemiddeld'});}
+  const prs=curPrs();const p100=prs.find(function(p){return /100m vrije slag/i.test(p[0])});
+  if(p100&&parseTimeStr(p100[1])){const f=finaPts(p100[0],p100[1],'LC')||0;cats.push({label:'Zwemmen',val:Math.round(Math.min(100,f/11)),detail:(f||'\u2014')+' FINA punten'});}
+  const sd=strengthDone();const allKeys=Object.keys(STRENGTH).reduce(function(a,d){return a.concat(STRENGTH[d].vast.map(function(_,i){return d+'|vast:'+i}).concat(STRENGTH[d].groen.map(function(_,i){return d+'|groen:'+i})))},[]);
+  if(allKeys.length){const done=allKeys.filter(function(k){return sd[k]}).length;cats.push({label:'Kracht',val:Math.round(done/allKeys.length*100),detail:done+' / '+allKeys.length+' oefeningen afgevinkt'});}
+  const sl=sleepLog().slice(-7);
+  if(sl.length){const ha=avgOf(sl.map(function(s){return s.h||0}));cats.push({label:'Slaap',val:Math.round(Math.min(100,ha/8*100)),detail:ha.toFixed(1).replace('.',',')+' u gemiddeld'});}
+  if(sl.length&&sl.some(function(s){return s.r})){const ra=avgOf(sl.filter(function(s){return s.r}).map(function(s){return s.r}));cats.push({label:'Herstel',val:Math.round(ra*10),detail:ra.toFixed(1).replace('.',',')+' / 10'});}
+  if(dk.length){const logged=dk.filter(function(d){return (ml[d]||[]).length>0}).length;cats.push({label:'Consistentie',val:Math.round(logged/Math.min(7,dk.length)*100),detail:logged+' dagen gelogd'});}
+  const total=cats.length?Math.round(avgOf(cats.map(function(c){return c.val}))):null;
+  return {cats:cats,total:total};
+}
+function perfScoreHtml(){
+  const ps=perfScore();
+  if(!ps.total)return '<p class="muted" style="font-size:13px">Nog geen gegevens \u2014 log gewicht, maaltijden, slaap en oefeningen om je score te zien.</p>';
+  return '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="flex:none">'+scoreRing(ps.total,'Performance',ps.total+'/100')+'</div><div style="flex:1;min-width:200px">'
+  +ps.cats.map(function(c){return cmpBar(c.label,c.val,100,c.color||'#42DDD0')}).join('')
+  +'<p class="muted" style="font-size:11px;margin-top:8px">'+ps.cats.length+' van 7 categorie\u00ebn gemeten \u2014 ontbrekende data tellen niet mee als 0.</p></div></div>';
+}
+function weekStats(){
+  const today=new Date().toISOString().slice(0,10);
+  const days=weekDaysOf(today);
+  const ml=mealsLog();const w=weights();const sl=sleepLog();
+  const wk=curWeek()||WEEK;
+  let train=0,trainM=0;wk.forEach(function(d){d.blocks.forEach(function(b){if(/training/i.test(b[1])){train++;trainM+=0}})});
+  const kcalAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).k}));
+  const protAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).p}));
+  const mealsDays=days.filter(function(d){return (ml[d]||[]).length>0}).length;
+  const wW=w.filter(function(x){return x.d>=days[0]&&x.d<=today});
+  const wDelta=wW.length>1?+(wW[wW.length-1].w-wW[0].w).toFixed(1):0;
+  const slW=sl.filter(function(x){return x.d>=days[0]&&x.d<=today});
+  const sleepAvg=avgOf(slW.map(function(s){return s.h||0}));
+  const races=curRaces().filter(function(r){return r.d>=days[0]&&r.d<=days[6]});
+  const racesRes=races.filter(function(r){return r.res}).length;
+  return {days:days,today:today,train:train,kcalAvg:kcalAvg,protAvg:protAvg,mealsDays:mealsDays,wDelta:wDelta,wCount:wW.length,sleepAvg:sleepAvg,sleepCount:slW.length,races:races.length,racesRes:racesRes,prs:curPrs().length,goals:goalsList().length};
+}
+function weekReportHtml(){
+  const s=weekStats();const ws=s.days[0];
+  const rows=[
+    ['Trainingssessies (gepland week)',''+s.train],
+    ['Maaltijden gelogd',''+s.mealsDays+' / 7 dagen'],
+    ['Gemiddelde kcal per dag',Math.round(s.kcalAvg)+' kcal'],
+    ['Gemiddeld eiwit per dag',Math.round(s.protAvg)+' g'],
+    ['Slaapgemiddelde',s.sleepCount?s.sleepAvg.toFixed(1).replace('.',',')+' u ('+s.sleepCount+' nachten)':'\u2014'],
+    ['Gewicht deze week',s.wCount+(s.wDelta?(' ('+(s.wDelta>0?'+':'')+s.wDelta+' kg)'):'')],
+    ['Wedstrijden deze week',s.races+(s.racesRes?' ('+s.racesRes+' met resultaat)':'')],
+    ['Aantal pbests bijgehouden',''+s.prs],
+    ['Actieve doelen',''+s.goals]
+  ];
+  return '<table><tr><th style="text-align:left">Week '+ws+'</th><th style="text-align:left">Waarde</th></tr>'
+  +rows.map(function(r){return '<tr><td style="text-align:left">'+esc(r[0])+'</td><td style="text-align:left;font-weight:800">'+esc(r[1])+'</td></tr>'}).join('')
+  +'</table><p style="margin:12px 0 0"><button class="btn" id="csvExport">\u2b07\ufe0f Weekrapport exporteren (CSV)</button></p>';
+}
+function csvEscape(v){return '"'+String(v).replace(/"/g,'""')+'"'}
+function weekReportCsv(){
+  const s=weekStats();
+  const lines=[['Week van',s.days[0]],['Periode',s.days[0]+' t/m '+s.days[6]],[],['Statistiek','Waarde'],['Trainingssessies (gepland)',s.train],['Maaltijden gelogd (dagen)',s.mealsDays],['Gem kcal/dag',Math.round(s.kcalAvg)],['Gem eiwit/dag (g)',Math.round(s.protAvg)],['Slaapgemiddelde (u)',s.sleepCount?s.sleepAvg.toFixed(2):''],['Gewicht delta (kg)',s.wDelta],['Wedstrijden',s.races],['Wedstrijden met resultaat',s.racesRes],['Aantal pbests',s.prs],['Actieve doelen',s.goals],[],['Doelen']];
+  goalsList().forEach(function(g){lines.push([g.label,g.cur+' / '+g.target+' '+g.unit+(g.deadline?' (deadline '+g.deadline+')':'')])});
+  return lines.map(function(r){return r.map(csvEscape).join(';')}).join('\r\n');
+}
+function genNotifs(){
+  const today=new Date().toISOString().slice(0,10);
+  const out=[];
+  const w=weights();const lastD=w.length?w[w.length-1].d:null;
+  const ds=lastD?Math.floor((new Date(today+'T12:00:00')-new Date(lastD+'T12:00:00'))/86400000):null;
+  if(ds===null||ds>3)out.push({id:'w',t:'\u2696\ufe0f Gewicht '+(ds===null?'nog niet':'al '+ds+' dagen niet')+' gelogd \u2014 voeg je gewicht toe bij Voeding.'});
+  const nr=nextRace();
+  if(nr){const dd=Math.floor((new Date(nr.d+'T12:00:00')-new Date(today+'T12:00:00'))/86400000);if(dd>=0&&dd<=14)out.push({id:'r'+nr.d,t:'\ud83c\udfc6 '+esc(nr.w)+' over '+dd+' dag'+(dd===1?'':'en')+' ('+nr.d+') \u2014 nummer: '+esc(nr.n)+(nr.goal?' \u00b7 doel '+esc(nr.goal):'')});}
+  const sl=sleepLog();const lastS=sl.length?sl[sl.length-1].d:null;
+  if(lastS!==today)out.push({id:'s',t:'\ud83d\ude34 Nog geen slaap/herstel gelogd voor '+(lastS||'vandaag')+'.'});
+  if(!(mealsLog()[today]||[]).length)out.push({id:'m',t:'\ud83c\udf7d\ufe0f Nog geen maaltijden gelogd vandaag.'});
+  goalsList().filter(function(g){return g.deadline&&g.deadline>=today}).slice(0,2).forEach(function(g){out.push({id:'g'+g.id,t:'\ud83c\udfaf Doel deadline nakend: '+esc(g.label)+' v\u00f3\u00f3r '+g.deadline+'.'});});
+  return out;
+}
+function notifsHtml(){
+  const read=notifsRead();
+  const all=genNotifs();
+  if(!all.length)return '<p class="muted" style="font-size:13px">Geen meldingen \u2014 alles loopt op schema! \u2705</p>';
+  return '<div style="display:grid;gap:8px">'+all.map(function(n){
+    const seen=read[n.id+'@'+new Date().toISOString().slice(0,10)];
+    return '<div class="note" style="display:flex;gap:10px;align-items:center;'+(seen?'opacity:.45':'')+'"><span style="flex:1;font-size:13px">'+n.t+'</span><button class="miniBtn" data-notif="'+n.id+'">\u2713</button></div>';
+  }).join('')+'</div>';
+}
 
 /* ---- Supabase cloud-sync voor RTL (zelfde patroon als LANE, eigen tabel lane_rtl_data) ---- */
 let rtlCloud=null,rtlUser=null,rtlRev=0,rtlTimer=null;
@@ -359,8 +465,8 @@ async function rtlPull(){try{const r=await rtlCloud.from('lane_rtl_data').select
 async function rtlPush(){if(!rtlUser||!rtlCloud)return;const o={};Object.keys(localStorage).filter(function(k){return k.indexOf('rtl_')===0}).forEach(function(k){o[k]=localStorage.getItem(k)});try{const r=await rtlCloud.from('lane_rtl_data').select('revision').eq('user_id',rtlUser.id).maybeSingle();const rev=(r.data&&r.data.revision||0)+1;let w;if(r.data)w=await rtlCloud.from('lane_rtl_data').update({payload:o,revision:rev,updated_at:new Date().toISOString()}).eq('user_id',rtlUser.id);else w=await rtlCloud.from('lane_rtl_data').insert({user_id:rtlUser.id,payload:o,revision:rev});if(w.error)throw w.error;rtlRev=rev;rtlStatus('Opgeslagen in cloud ✓ (rev '+rev+')')}catch(e){rtlStatus('Sync-fout: '+e.message);console.warn('RTL push',e)}}
 async function rtlLogin(email,pass){if(!rtlCloudReady()){alert('Supabase niet geconfigureerd (config.js).');return}if(!rtlCloud)rtlCloud=window.supabase.createClient(window.LANE_SUPABASE.url,window.LANE_SUPABASE.anonKey);const r=await rtlCloud.auth.signInWithPassword({email:email,password:pass});if(r.error){alert('Inloggen mislukt: '+r.error.message);return}rtlUser=r.data.user;rtlStatus('Ingelogd — syncen…');await rtlPull();render()}
 async function rtlLogout(){if(rtlCloud)await rtlCloud.auth.signOut();rtlUser=null;render()}
-function mealEntry(e){if(typeof e==='number')return MEALS[e];const c=(pget('customMeals',[])||[]).find(x=>'c'+x.id===e);return c?{n:c.n,k:c.k,p:c.p}:null}
-function mealTotals(todays){return todays.reduce(function(a,e){const m=mealEntry(e);return m?{k:a.k+m.k,p:a.p+m.p}:a},{k:0,p:0})}
+function mealEntry(e){if(typeof e==='number'){const m=MEALS[e];return m?{n:m.n,k:m.k,p:m.p,c:m.c||0,f:m.f||0}:null}const c=(pget('customMeals',[])||[]).find(x=>'c'+x.id===e);return c?{n:c.n,k:c.k,p:c.p,c:c.c||0,f:c.f||0}:null}
+function mealTotals(todays){return todays.reduce(function(a,e){const m=mealEntry(e);return m?{k:a.k+(m.k||0),p:a.p+(m.p||0),c:a.c+(m.c||0),f:a.f+(m.f||0)}:a},{k:0,p:0,c:0,f:0})}
 function blocksHtml(blocks){return blocks.map(function(b){return '<div class="scheduleitem '+(b[2]||'')+'"><div class="time">'+esc(b[0])+'</div><div><div class="itemtitle">'+esc(b[1])+'</div></div></div>'}).join('')}
 function weightBars(){return weights().slice(-10).map(function(x){return '<div class="b" style="flex:1;min-width:0;background:linear-gradient(180deg,#42DDD0,#1F9A90);border-radius:6px 6px 0 0;min-height:4px;height:'+Math.max(4,(x.w-60)*22)+'px;position:relative"><span style="position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)">'+x.w+'</span></div>'}).join('')}
 function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>'}
@@ -500,19 +606,24 @@ const routes={
   const today=new Date().toISOString().slice(0,10);
   const tk=mealTotals(mealsLog()[today]||[]);
   const kcalBars=MEALS.map(function(m,i){const on=(mealsLog()[today]||[]).indexOf(i)>=0;return '<div class="bar '+(on?'hot':'')+' pt" data-tip="<b>'+esc(m.n)+'</b><br>'+m.k+' kcal · '+m.p+' g eiwit" style="height:'+Math.max(6,m.k/950*64)+'px"><span>'+m.k+'</span></div>'}).join('');
-  return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel 72 kg':'')+' lactaattest 30/10/2026')
+  return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel '+goalWeight()+' kg':'')+' lactaattest 30/10/2026')
   +raceModeCard()
   +'<div class="bento">'
-  +'<div class="kpi c1"><div class="lab">Gewicht</div><div class="val">'+last.w+' kg</div><div class="sub">doel 72 kg · +7 kg spiermassa</div></div>'
-  +'<div class="kpi c2"><div class="lab">Vandaag gegeten</div><div class="val">'+tk.k+'</div><div class="sub">kcal · '+tk.p+' g eiwit · doel ~4000</div></div>'
+  +'<div class="kpi c1"><div class="lab">Gewicht</div><div class="val">'+last.w+' kg</div><div class="sub">doel '+goalWeight()+' kg · '+(last.w!=='—'?Math.round((last.w-goalWeight())*10)/10+' kg te gaan':'')+'</div></div>'
+  +'<div class="kpi c2"><div class="lab">Vandaag gegeten</div><div class="val">'+tk.k+'</div><div class="sub">kcal · '+tk.p+' g eiwit · doel '+nutGoals().k+' kcal</div></div>'
   +'<div class="kpi c3"><div class="lab">Training</div><div class="val">'+sessies.length+'x</div><div class="sub">'+esc(zwem)+'</div></div>'
   +'<div class="kpi c4"><div class="lab">Slaap</div><div class="val">21:00</div><div class="sub">bed 21:00-21:30 · 8u voor 05:00</div></div>'
   +'</div>'
   +'<div class="grid twocol">'
-  +'<div class="chartcard"><h2>📈 Gewichtsverloop</h2><p class="muted" style="font-size:12px;margin:0">laatste 14 wegingen · doel 72 kg</p>'+weightChart()+'</div>'
+  +'<div class="chartcard"><h2>📈 Gewichtsverloop</h2><p class="muted" style="font-size:12px;margin:0">laatste 14 wegingen · doel '+goalWeight()+' kg</p>'+weightChart()+'</div>'
   +'<div class="chartcard"><h2>🍽️ Maaltijden vandaag</h2><p class="muted" style="font-size:12px;margin:0">'+tk.k+' / ~4000 kcal · '+tk.p+' / ~130 g eiwit</p><div class="bars">'+kcalBars+'</div><p class="muted" style="font-size:11px;margin-top:22px">cyaan = gelogd</p></div>'
   +'</div>'
-  +'<div class="card" style="margin-top:16px"><h2>Vandaag · '+day.d+'</h2>'+blocksHtml(day.blocks)+'</div>';
+  +'<div class="card" style="margin-top:16px"><h2>Vandaag · '+day.d+'</h2>'+blocksHtml(day.blocks)+'</div>'
+  +'<div class="grid twocol" style="margin-top:16px">'
+  +'<div class="chartcard"><h2>⭐ Performance Score</h2>'+perfScoreHtml()+'</div>'
+  +'<div class="chartcard"><h2>📊 Weekrapport · week van '+weekKeyOf(today)+'</h2>'+weekReportHtml()+'</div>'
+  +'</div>'
+  +'<div class="card" style="margin-top:16px"><h2>🔔 Meldingen</h2>'+notifsHtml()+'</div>';
  },
  nummer:function(){
   const list=progressFor(selNum||'');
@@ -571,28 +682,55 @@ const routes={
   const today=new Date().toISOString().slice(0,10);
   const todays=mealsLog()[today]||[];
   const tt=mealTotals(todays);
-  const kcal=tt.k, prot=tt.p;
-  const lastW=weights().slice(-1)[0];
+  const ng=nutGoals();
+  const gw=goalWeight();
+  const w=weights().slice().sort(function(a,b){return a.d.localeCompare(b.d)});
+  const lastW=w.slice(-1)[0];
+  const wWeek=w.filter(function(x){return x.d>=weekKeyOf(today)});
+  const wMonth=w.filter(function(x){return x.d.slice(0,7)===today.slice(0,7)});
+  const wAvgW=avgOf(wWeek.map(function(x){return x.w}));
+  const wAvgM=avgOf(wMonth.map(function(x){return x.w}));
+  const wDelta=w.length>1?+(w[w.length-1].w-w[0].w).toFixed(1):0;
+  const wProg=w.length&&lastW&&gw?Math.round(Math.min(100,Math.max(0,(lastW.w-(w[0].w||lastW.w))/(gw-(w[0].w||lastW.w))*100))):null;
+  const days=weekDaysOf(today);
+  const ml=mealsLog();
+  const kcalAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).k}));
+  const protAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).p}));
   const mealRows=MEALS.map(function(m,i){
-    return '<div class="task '+(todays.indexOf(i)>=0?'done':'')+'"><input type="checkbox" data-meal="'+i+'" '+(todays.indexOf(i)>=0?'checked':'')+'><div style="flex:1"><div class="itemtitle">'+esc(m.n)+'</div><div class="itemsub">'+m.k+' kcal · '+m.p+' g eiwit</div></div></div>';
+    return '<div class="task '+(todays.indexOf(i)>=0?'done':'')+'"><input type="checkbox" data-meal="'+i+'" '+(todays.indexOf(i)>=0?'checked':'')+'><div style="flex:1"><div class="itemtitle">'+esc(m.n)+'</div><div class="itemsub">'+m.k+' kcal · '+m.p+' g eiwit · '+m.c+' g koolh · '+m.f+' g vet</div></div></div>';
   }).join('');
   const customs=(pget('customMeals',[])||[]).map(function(c){
     const logged=todays.indexOf('c'+c.id)>=0;
-    return '<div class="task '+(logged?'done':'')+'"><input type="checkbox" data-meal="c'+c.id+'" '+(logged?'checked':'')+'><div style="flex:1"><div class="itemtitle">'+esc(c.n)+'</div><div class="itemsub">'+c.k+' kcal · '+c.p+' g eiwit</div></div></div>';
+    return '<div class="task '+(logged?'done':'')+'"><input type="checkbox" data-meal="c'+c.id+'" '+(logged?'checked':'')+'><div style="flex:1"><div class="itemtitle">'+esc(c.n)+'</div><div class="itemsub">'+c.k+' kcal · '+c.p+' g eiwit'+(c.c?' · '+c.c+' g koolh':'')+(c.f?' · '+c.f+' g vet':'')+'</div></div></div>';
   }).join('');
+  const wRows=w.length?w.slice(-14).reverse().map(function(x){
+    const idx=w.indexOf(x);
+    return '<tr><td>'+esc(x.d)+'</td><td style="font-weight:800">'+x.w+' kg</td><td><button class="btn" data-wedit="'+idx+'" style="padding:3px 8px">✏️</button> <button class="btn" data-wdel="'+idx+'" style="padding:3px 8px">✕</button></td></tr>';
+  }).join(''):'<tr><td colspan="3" class="muted">Nog geen wegingen.</td></tr>';
   return head('Voeding & gewicht · '+esc(profName()),'Eten om sterker te worden','Doel: gewicht omhoog — meer eten rond elke training')
   +'<div class="grid metrics">'
-  +'<div class="card"><div class="statlabel">Vandaag gegeten</div><div class="statvalue cyan">'+kcal+' kcal</div><div class="statfoot">doel ~4000 kcal</div><div class="progress"><div style="width:'+Math.min(100,kcal/40)+'%"></div></div></div>'
-  +'<div class="card"><div class="statlabel">Eiwit vandaag</div><div class="statvalue purple">'+prot+' g</div><div class="statfoot">doel ~130 g</div><div class="progress"><div style="width:'+Math.min(100,prot/1.3)+'%"></div></div></div>'
-  +'<div class="card"><div class="statlabel">Gewicht nu</div><div class="statvalue yellow">'+(lastW?lastW.w+' kg':'—')+'</div><div class="statfoot">doel 72 kg</div></div>'
-  +'<div class="card"><div class="statlabel">Slaapdoel</div><div class="statvalue">21:00-21:30</div><div class="statfoot">min. 8 uur voor 05:00 wekker</div></div>'
-  +'</div><div class="grid twocol">'
+  +'<div class="card"><div class="statlabel">Vandaag kcal</div><div class="statvalue cyan">'+tt.k+' kcal</div><div class="statfoot">doel '+ng.k+' kcal</div><div class="progress"><div style="width:'+Math.min(100,tt.k/ng.k*100)+'%"></div></div></div>'
+  +'<div class="card"><div class="statlabel">Eiwit vandaag</div><div class="statvalue purple">'+tt.p+' g</div><div class="statfoot">doel '+ng.p+' g</div><div class="progress"><div style="width:'+Math.min(100,tt.p/ng.p*100)+'%"></div></div></div>'
+  +'<div class="card"><div class="statlabel">Koolhydraten</div><div class="statvalue yellow">'+tt.c+' g</div><div class="statfoot">doel '+ng.c+' g</div><div class="progress"><div style="width:'+Math.min(100,tt.c/ng.c*100)+'%"></div></div></div>'
+  +'<div class="card"><div class="statlabel">Vetten</div><div class="statvalue" style="color:#FF8FA3">'+tt.f+' g</div><div class="statfoot">doel '+ng.f+' g</div><div class="progress"><div style="width:'+Math.min(100,tt.f/ng.f*100)+'%"></div></div></div>'
+  +'</div>'
+  +'<div class="grid twocol">'
+  +'<div class="chartcard"><h2>🍽️ Macroverdeling vandaag</h2>'+donutSvg([{label:'Eiwit',val:tt.p*4,color:'#647EFF'},{label:'Koolhydraten',val:tt.c*4,color:'#F5C86E'},{label:'Vetten',val:tt.f*9,color:'#FF8FA3'}],'kcal')+'<p class="muted" style="font-size:11px;margin:10px 0 0">op basis van kcal-bijdrage (eiwit/koolh 4 kcal/g · vet 9 kcal/g)</p></div>'
+  +'<div class="card"><h2>📊 Weekgemiddelden (7 dagen)</h2>'
+  +cmpBar('Gem. kcal / dag',Math.round(kcalAvg),ng.k,'#42DDD0')
+  +cmpBar('Gem. eiwit / dag',Math.round(protAvg),ng.p,'#647EFF')
+  +'<p class="muted" style="font-size:12px;margin-top:10px">Gewicht: weekgem. '+(wAvgW?wAvgW.toFixed(1).replace('.',',')+' kg':'—')+' · maandgem. '+(wAvgM?wAvgM.toFixed(1).replace('.',',')+' kg':'—')+' · totaal '+(wDelta?(wDelta>0?'+':'')+wDelta+' kg':'—')+' · voortgang naar '+gw+' kg: '+(wProg===null?'—':wProg+'%')+'</p>'
+  +'<details style="margin-top:12px"><summary class="btn" style="display:inline-block;cursor:pointer">⚙️ Doelen bewerken (kcal / eiwit / koolh / vet / doelgewicht)</summary><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr 1fr 1fr;margin:12px 0 8px"><div class="field">kcal<input type="number" id="ngK" value="'+ng.k+'"></div><div class="field">eiwit g<input type="number" id="ngP" value="'+ng.p+'"></div><div class="field">koolh g<input type="number" id="ngC" value="'+ng.c+'"></div><div class="field">vet g<input type="number" id="ngF" value="'+ng.f+'"></div><div class="field">doelgewicht<input type="number" step="0.5" id="ngG" value="'+gw+'"></div></div><button class="btn primary" id="ngSave">Doelen opslaan</button></details>'
+  +'</div>'
+  +'</div>'
+  +'<div class="grid twocol" style="margin-top:16px">'
   +'<div class="card"><h2>Maaltijden loggen — '+today+'</h2>'+mealRows+customs
-  +'<div class="field" style="margin:14px 0 8px">Kies uit lijst (vult kcal/eiwit automatisch in)<select id="cmPick"><option value="">— kies een product —</option></select></div>'
-  +'<div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin:0 0 8px"><div class="field">Eigen maaltijd<input id="cmN" placeholder="bv. havermout met banaan" maxlength="60"></div><div class="field">kcal<input id="cmK" type="number" min="0" max="5000" placeholder="kcal"></div><div class="field">eiwit (g)<input id="cmP" type="number" min="0" max="300" placeholder="g"></div></div>'
+  +'<div class="field" style="margin:14px 0 8px">Kies uit lijst (vult automatisch in)<select id="cmPick"><option value="">— kies een product —</option></select></div>'
+  +'<div class="inputrow" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr;margin:0 0 8px"><div class="field">Eigen maaltijd<input id="cmN" placeholder="bv. havermout met banaan" maxlength="60"></div><div class="field">kcal<input id="cmK" type="number" min="0" max="5000" placeholder="kcal"></div><div class="field">eiwit<input id="cmP" type="number" min="0" max="300" placeholder="g"></div><div class="field">koolh<input id="cmC" type="number" min="0" max="800" placeholder="g"></div><div class="field">vet<input id="cmF" type="number" min="0" max="300" placeholder="g"></div></div>'
   +'<button class="btn primary" id="cmAdd" style="width:100%">+ Toevoegen & loggen</button>'
   +'<p class="muted" style="font-size:12px;margin-top:10px">Tip: na de ochtendtraining (6-8u) meteen een vol bord + nadien nog eens eten voor de avondtraining.</p></div>'
-  +'<div class="card"><h2>Gewicht toevoegen</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="'+today+'"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" placeholder="kg"></div></div><button class="btn primary" id="wadd">Bewaren</button><div style="display:flex;align-items:flex-end;gap:6px;height:110px;padding:16px 0 22px">'+(weightBars()||'<p class="muted" style="font-size:12px">Nog geen gewicht ingegeven.</p>')+'</div></div>'
+  +'<div class="card"><h2>Gewicht</h2><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Datum<input type="date" id="wd" value="'+today+'"></div><div class="field">Gewicht (kg)<input type="number" step="0.1" id="wv" placeholder="kg"></div></div><button class="btn primary" id="wadd" style="width:100%">Bewaren</button><div style="display:flex;align-items:flex-end;gap:6px;height:110px;padding:16px 0 22px">'+(weightBars()||'<p class="muted" style="font-size:12px">Nog geen gewicht ingegeven.</p>')+'</div>'
+  +'<h2 style="margin-top:18px">Metingen (laatste 14)</h2><table><tr><th>Datum</th><th>Gewicht</th><th></th></tr>'+wRows+'</table></div>'
   +'</div>';
  },
  kracht:function(){
@@ -688,9 +826,48 @@ const routes={
   +'<p style="margin-top:14px"><button class="btn" id="paceEdit">✏️ Paces bewerken</button></p></div>'
   +'<div class="card"><h2>Alle paces (R10s)</h2><table><tr><th>Zone</th><th>100m</th><th>200m</th><th>400m</th><th>Cont/100m</th></tr>'+tableRows+'</table></div></div>';
  }
+ ,
+ herstel:function(){
+  const today=new Date().toISOString().slice(0,10);
+  const sl=sleepLog().slice().sort(function(a,b){return b.d.localeCompare(a.d)});
+  const last7=sleepLog().slice(-7);
+  const sleepBars=last7.length?last7.map(function(s){const h=s.h||0;return '<div class="bar '+(h>=8?'hot':'')+' pt" data-tip="<b>'+esc(s.d)+'</b><br>slaap: <b>'+h.toFixed(1).replace('.',',')+' u</b>'+(s.r?'<br>herstel: '+s.r+'/10':'')+'" style="height:'+Math.max(6,h/10*64)+'px"><span>'+h.toFixed(1).replace('.',',')+'</span></div>'}).join(''):'<p class="muted" style="font-size:12px">Nog geen slaap gelogd.</p>';
+  const wAvg=avgOf(sl.filter(function(x){return x.d>=weekKeyOf(today)}).map(function(s){return s.h||0}));
+  const mAvg=avgOf(sl.filter(function(x){return x.d.slice(0,7)===today.slice(0,7)}).map(function(s){return s.h||0}));
+  const rAvg=avgOf(sl.filter(function(s){return s.r&&s.d.slice(0,7)===today.slice(0,7)}).map(function(s){return s.r}));
+  const rows=sl.length?sl.slice(0,30).map(function(s){
+    const idx=sleepLog().indexOf(s);
+    return '<tr><td>'+esc(s.d)+'</td><td>'+esc(s.bed||'—')+'</td><td>'+esc(s.wake||'—')+'</td><td style="font-weight:800;color:var(--cyan)">'+(s.h?s.h.toFixed(1).replace('.',',')+' u':'—')+'</td><td>'+(s.r?s.r+'/10':'—')+'</td><td>'+(s.f?s.f+'/10':'—')+'</td><td>'+esc(s.note||'')+'</td><td><button class="btn" data-sledit="'+idx+'" style="padding:3px 8px">✏️</button> <button class="btn" data-sldel="'+idx+'" style="padding:3px 8px">✕</button></td></tr>';
+  }).join(''):'<tr><td colspan="8" class="muted">Nog geen entries.</td></tr>';
+  return head('Herstel & slaap · '+esc(profName()),'Slaap & herstel','Uren worden automatisch berekend uit bedtijd × opstaantijd. 8u of meer = groen.')
+  +'<div class="grid metrics">'
+  +'<div class="card"><div class="statlabel">Weekgemiddelde slaap</div><div class="statvalue cyan">'+(wAvg?wAvg.toFixed(1).replace('.',',')+' u':'—')+'</div><div class="statfoot">doel 8 u</div></div>'
+  +'<div class="card"><div class="statlabel">Maandgemiddelde</div><div class="statvalue purple">'+(mAvg?mAvg.toFixed(1).replace('.',',')+' u':'—')+'</div><div class="statfoot">'+today.slice(0,7)+'</div></div>'
+  +'<div class="card"><div class="statlabel">Herstel (gem.)</div><div class="statvalue yellow">'+(rAvg?rAvg.toFixed(1).replace('.',',')+' / 10':'—')+'</div><div class="statfoot">deze maand</div></div>'
+  +'<div class="card"><div class="statlabel">Nachten gelogd</div><div class="statvalue">'+sl.length+'</div><div class="statfoot">in totaal</div></div>'
+  +'</div><div class="grid twocol">'
+  +'<div class="card"><h2>Slaap loggen — '+today+'</h2><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr"><div class="field">Datum<input type="date" id="slD" value="'+today+'"></div><div class="field">In bed<input type="time" id="slB" value="21:30"></div><div class="field">Opgestaan<input type="time" id="slW" value="05:00"></div></div><div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">Vermoeidheid (1-10)<input type="number" min="1" max="10" id="slF" placeholder="bv. 6"></div><div class="field">Herstelgevoel (1-10)<input type="number" min="1" max="10" id="slR" placeholder="bv. 8"></div></div><div class="field" style="margin-bottom:10px">Notitie<input id="slN" placeholder="bv. goed geslapen na rustdag"></div><button class="btn primary" id="slAdd" style="width:100%">+ Slaapnacht toevoegen</button></div>'
+  +'<div class="chartcard"><h2>😴 Slaap laatste 7 nachten</h2><div class="bars" style="height:80px">'+sleepBars+'</div><p class="muted" style="font-size:11px;margin-top:22px">cyaan = 8u of meer · hover voor details</p></div>'
+  +'</div>'
+  +'<div class="card" style="margin-top:16px"><h2>Geschiedenis</h2><table><tr><th>Datum</th><th>In bed</th><th>Op</th><th>Slaap</th><th>Herstel</th><th>Vermoeid</th><th>Notitie</th><th></th></tr>'+rows+'</table></div>';
+ },
+ doelen:function(){
+  const gl=goalsList();
+  const cats=[['gewicht','⚖️ Gewicht'],['voeding','🍽️ Voeding'],['zwemmen','🏆 Zwemmen'],['kracht','💪 Kracht'],['slaap','😴 Slaap'],['studie','📓 Studie'],['consistentie','⏱️ Consistentie']];
+  const catOpts=cats.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join('');
+  const rows=gl.length?gl.map(function(g){
+    const cur=(g.cur!==undefined&&g.cur!==null&&g.cur!=='')?Number(g.cur):null;
+    const has=cur!==null&&Number(g.target)&&Number(g.target)!==Number(g.start);
+    const pct=has?Math.round(Math.min(100,Math.max(0,(cur-Number(g.start))/(Number(g.target)-Number(g.start))*100))):0;
+    return '<tr><td style="text-align:left"><b>'+esc(g.label)+'</b><br><span class="pill">'+esc(g.cat)+'</span></td><td>'+esc(g.start)+'</td><td style="font-weight:800">'+esc(g.target)+'</td><td>'+esc(g.unit||'')+'</td><td>'+(cur===null?'—':cur)+'</td><td>'+(g.deadline||'—')+'</td><td style="min-width:130px"><div style="display:flex;align-items:center;gap:8px"><div class="progress" style="flex:1;margin:0"><div style="width:'+pct+'%"></div></div><b style="font-size:12px">'+pct+'%</b></div></td><td><button class="btn" data-gcur="'+g.id+'" style="padding:3px 8px" title="Huidige waarde bijwerken">📊</button> <button class="btn" data-gdel="'+g.id+'" style="padding:3px 8px">✕</button></td></tr>';
+  }).join(''):'<tr><td colspan="8" class="muted">Nog geen doelen — voeg hieronder je eerste doel toe.</td></tr>';
+  return head('Doelen · '+esc(profName()),'Jouw doelen','Startwaarde → doelwaarde met deadline. Voortgang wordt automatisch berekend uit je huidige waarde.')
+  +'<div class="card"><h2>Nieuw doel</h2><div class="inputrow" style="grid-template-columns:2fr 1fr"><div class="field">Omschrijving<input id="glL" placeholder="bv. Gewicht naar 72 kg" maxlength="60"></div><div class="field">Categorie<select id="glC">'+catOpts+'</select></div></div><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr 1fr"><div class="field">Startwaarde<input id="glS" type="number" step="any" placeholder="65"></div><div class="field">Doelwaarde<input id="glT" type="number" step="any" placeholder="72"></div><div class="field">Eenheid<input id="glU" placeholder="kg / kcal / u / %"></div><div class="field">Deadline<input type="date" id="glDl"></div></div><button class="btn primary" id="glAdd" style="width:100%">+ Doel toevoegen</button></div>'
+  +'<div class="card" style="margin-top:16px"><h2>Alle doelen ('+gl.length+')</h2><table><tr><th style="text-align:left">Doel</th><th>Start</th><th>Doel</th><th></th><th>Huidig</th><th>Deadline</th><th>Voortgang</th><th></th></tr>'+rows+'</table></div>';
+ }
 };
 
-const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['instellingen','⚙️','Instellingen']];
+const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['herstel','😴','Herstel'],['doelen','🎯','Doelen'],['instellingen','⚙️','Instellingen']];
 let current='dashboard';let selNum=null;
 
 function bind(){
@@ -707,12 +884,14 @@ function bind(){
     });
     const pick=document.getElementById('cmPick');
     if(pick&&pick.options.length<=1){
-      FOODS.forEach(function(f,i){const o=document.createElement('option');o.value=i;o.textContent=f[0]+' — '+f[1]+' kcal · '+f[2]+' g eiwit';pick.appendChild(o)});
+      FOODS.forEach(function(f,i){const o=document.createElement('option');o.value=i;o.textContent=f[0]+' — '+f[1]+' kcal · '+f[2]+' g eiwit · '+f[3]+' g koolh · '+f[4]+' g vet';pick.appendChild(o)});
       pick.onchange=function(){
         const f=FOODS[+pick.value];if(!f)return;
         document.getElementById('cmN').value=f[0];
         document.getElementById('cmK').value=f[1];
         document.getElementById('cmP').value=f[2];
+        document.getElementById('cmC').value=f[3]||0;
+        document.getElementById('cmF').value=f[4]||0;
       };
     }
     const addBtn=document.getElementById('cmAdd');
@@ -720,16 +899,46 @@ function bind(){
       const n=document.getElementById('cmN').value.trim();
       const k=parseInt(document.getElementById('cmK').value,10);
       const pr=parseInt(document.getElementById('cmP').value,10)||0;
+      const cb=parseInt(document.getElementById('cmC').value,10)||0;
+      const ft=parseInt(document.getElementById('cmF').value,10)||0;
       if(!n||!k||k<=0){alert('Vul een naam en geldige kcal in.');return}
       const id=Date.now().toString(36);
-      const customs=pget('customMeals',[]);customs.push({id:id,n:n,k:k,p:pr});pset('customMeals',customs);
+      const customs=pget('customMeals',[]);customs.push({id:id,n:n,k:k,p:pr,c:cb,f:ft});pset('customMeals',customs);
       const today=new Date().toISOString().slice(0,10);
       const log=mealsLog();const t=log[today]||[];t.push('c'+id);log[today]=t;pset('meals',log);
       render();
     };
     const wadd=document.getElementById('wadd');
     if(wadd)wadd.onclick=function(){
-      const w=weights();w.push({d:document.getElementById('wd').value,w:parseFloat(document.getElementById('wv').value)});pset('weights',w);render();
+      const d=document.getElementById('wd').value,wv=parseFloat(document.getElementById('wv').value);
+      if(!d||!(wv>20&&wv<300)){alert('Vul een geldige datum en gewicht in (20-300 kg).');return}
+      const w=weights();const ex=w.findIndex(function(x){return x.d===d});
+      if(ex>=0){if(!confirm('Er bestaat al een weging op '+d+'. Overschrijven?'))return;w[ex].w=wv}else{w.push({d:d,w:wv})}
+      pset('weights',w);render();
+    };
+    document.querySelectorAll('[data-wedit]').forEach(function(b){
+      b.onclick=function(){
+        const w=weights();const i=+b.dataset.wedit;if(!w[i])return;
+        const nw=parseFloat(prompt('Gewicht op '+w[i].d+' aanpassen (kg):',String(w[i].w)));
+        if(!(nw>20&&nw<300))return;
+        w[i].w=nw;pset('weights',w);render();
+      };
+    });
+    document.querySelectorAll('[data-wdel]').forEach(function(b){
+      b.onclick=function(){
+        const w=weights();const i=+b.dataset.wdel;
+        if(!confirm('Weging van '+w[i].d+' ('+w[i].w+' kg) verwijderen?'))return;
+        w.splice(i,1);pset('weights',w);render();
+      };
+    });
+    const ngs=document.getElementById('ngSave');
+    if(ngs)ngs.onclick=function(){
+      const k=parseInt(document.getElementById('ngK').value,10)||4000;
+      const p=parseInt(document.getElementById('ngP').value,10)||130;
+      const c=parseInt(document.getElementById('ngC').value,10)||500;
+      const f=parseInt(document.getElementById('ngF').value,10)||110;
+      const g=parseFloat(document.getElementById('ngG').value)||72;
+      pset('nutGoals',{k:k,p:p,c:c,f:f});pset('goalWeight',g);render();
     };
   }
   if(current==='kracht'){
@@ -843,6 +1052,80 @@ function bind(){
       if(ids.indexOf(activeProf())>=0)store.set('active',ps[0].id);
       render();
     };
+  }
+  if(current==='dashboard'){
+    document.querySelectorAll('[data-notif]').forEach(function(b){
+      b.onclick=function(){
+        const r=notifsRead();r[b.dataset.notif+'@'+new Date().toISOString().slice(0,10)]=1;pset('notifsRead',r);render();
+      };
+    });
+    const ce=document.getElementById('csvExport');
+    if(ce)ce.onclick=function(){
+      const blob=new Blob(['\ufeff'+weekReportCsv()],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rtl-weekrapport-'+weekKeyOf(new Date().toISOString().slice(0,10))+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    };
+  }
+  if(current==='herstel'){
+    const slAdd=document.getElementById('slAdd');
+    if(slAdd)slAdd.onclick=function(){
+      const d=document.getElementById('slD').value,b=document.getElementById('slB').value,wk=document.getElementById('slW').value;
+      if(!d||!b||!wk){alert('Vul datum, bedtijd en opstaantijd in.');return}
+      const toMin=function(t){const p=t.split(':');return (+p[0])*60+(+p[1])};
+      let h=(toMin(wk)-toMin(b)+1440)%1440/60;if(h>16)h=0;
+      const f=parseInt(document.getElementById('slF').value,10)||null;
+      const r=parseInt(document.getElementById('slR').value,10)||null;
+      const n=document.getElementById('slN').value.trim();
+      const sl=sleepLog();const ex=sl.findIndex(function(x){return x.d===d});
+      const entry={d:d,bed:b,wake:wk,h:Math.round(h*10)/10,f:f,r:r,note:n};
+      if(ex>=0)sl[ex]=entry;else sl.push(entry);
+      pset('sleep',sl);render();
+    };
+    document.querySelectorAll('[data-sledit]').forEach(function(b){
+      b.onclick=function(){
+        const sl=sleepLog();const i=+b.dataset.sledit;if(!sl[i])return;
+        const s=sl[i];
+        const nb=prompt('In bed (uu:mm):',s.bed||'21:30');if(nb===null)return;
+        const nw=prompt('Opgestaan (uu:mm):',s.wake||'05:00');if(nw===null)return;
+        const nr=prompt('Herstel (1-10):',s.r||'');const nf=prompt('Vermoeidheid (1-10):',s.f||'');
+        const nn=prompt('Notitie:',s.note||'');if(nn===null)return;
+        const toMin=function(t){const p=String(t).split(':');return (+p[0])*60+(+p[1])};
+        let h=(toMin(nw)-toMin(nb)+1440)%1440/60;if(h>16)h=0;
+        sl[i]={d:s.d,bed:nb,wake:nw,h:Math.round(h*10)/10,f:parseInt(nf,10)||null,r:parseInt(nr,10)||null,note:nn};
+        pset('sleep',sl);render();
+      };
+    });
+    document.querySelectorAll('[data-sldel]').forEach(function(b){
+      b.onclick=function(){
+        const sl=sleepLog();const i=+b.dataset.sldel;
+        if(!confirm('Slaapnacht van '+sl[i].d+' verwijderen?'))return;
+        sl.splice(i,1);pset('sleep',sl);render();
+      };
+    });
+  }
+  if(current==='doelen'){
+    const ga=document.getElementById('glAdd');
+    if(ga)ga.onclick=function(){
+      const l=document.getElementById('glL').value.trim();
+      const s=parseFloat(document.getElementById('glS').value),t=parseFloat(document.getElementById('glT').value);
+      if(!l||isNaN(s)||isNaN(t)){alert('Vul omschrijving, startwaarde en doelwaarde in.');return}
+      const gl=goalsList();
+      gl.push({id:'g'+Date.now().toString(36),label:l,cat:document.getElementById('glC').value,start:s,target:t,unit:document.getElementById('glU').value.trim(),deadline:document.getElementById('glDl').value||'',cur:s});
+      pset('goals',gl);render();
+    };
+    document.querySelectorAll('[data-gcur]').forEach(function(b){
+      b.onclick=function(){
+        const gl=goalsList();const g=gl.find(function(x){return x.id===b.dataset.gcur});if(!g)return;
+        const v=parseFloat(prompt('Huidige waarde voor "'+g.label+'" ('+g.start+' → '+g.target+' '+g.unit+'):',String(g.cur!==undefined?g.cur:g.start)));
+        if(isNaN(v))return;g.cur=v;pset('goals',gl);render();
+      };
+    });
+    document.querySelectorAll('[data-gdel]').forEach(function(b){
+      b.onclick=function(){
+        const gl=goalsList();const g=gl.find(function(x){return x.id===b.dataset.gdel});
+        if(!confirm('Doel "'+(g?g.label:'')+'" verwijderen?'))return;
+        pset('goals',gl.filter(function(x){return x.id!==b.dataset.gdel}));render();
+      };
+    });
   }
   if(current==='lactaat'){
     const paces=curPaces();
