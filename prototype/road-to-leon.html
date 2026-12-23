@@ -143,6 +143,20 @@ svg circle.pt:hover{r:14px;fill:rgba(86,228,219,.35);stroke:#56e4db;stroke-width
 .flipBack{position:absolute;inset:0;transform:rotateY(180deg);display:flex;align-items:center;justify-content:center;text-align:center}
 @keyframes swipeDone{to{transform:translateX(120%);opacity:0}}
 .swipeDone{animation:swipeDone .4s ease forwards}
+/* ===== pro polish pack ===== */
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+#content .card,#content .kpi,#content .chartcard,#content .l28-card,#main .card,#main .kpi,#main .chartcard{animation:cardIn .45s cubic-bezier(.22,1,.36,1) backwards}
+@keyframes btnPress{0%{transform:scale(1)}40%{transform:scale(.94)}100%{transform:scale(1)}}
+.btn:active,.miniBtn:active,.l28-btn:active,.zonebtn:active{animation:btnPress .18s ease}
+@keyframes ripple{to{transform:scale(3.2);opacity:0}}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);transform:scale(0);animation:ripple .5s ease-out;pointer-events:none}
+.btn,.miniBtn,.l28-btn,.zonebtn{overflow:hidden}
+.card:hover,.l28-card:hover,.kpi:hover,.chartcard:hover{border-color:rgba(86,228,219,.45)!important;box-shadow:0 14px 34px rgba(0,0,0,.4),0 0 0 1px rgba(86,228,219,.25)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@keyframes sheetIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.modaloverlay:not(.hidden){animation:fadeIn .2s ease}
+.modaloverlay:not(.hidden) .modal{animation:sheetIn .3s cubic-bezier(.22,1,.36,1)}
 .mobileNav{display:none}
 .backLane{display:none}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
@@ -806,7 +820,7 @@ function render(){
   sel.innerHTML=profiles().map(function(p){return '<option value="'+p.id+'" '+(p.id===activeProf()?'selected':'')+'>'+esc(p.name)+'</option>'}).join('');
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
   document.querySelectorAll('#mobileNav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
-  document.getElementById('main').innerHTML=routes[current]();document.querySelectorAll('.charttip').forEach(function(t){t.style.display='none'});rtlBindHover();rtlRowTip();animPack();
+  document.getElementById('main').innerHTML=routes[current]();document.querySelectorAll('.charttip').forEach(function(t){t.style.display='none'});rtlBindHover();rtlRowTip();animPack();polishPack();
   bind();
 }
 
@@ -850,7 +864,7 @@ function animPack(){
     if(el.dataset.cu)return;el.dataset.cu=1;
     const m=String(el.textContent).match(/[\d.,]+/);if(!m)return;
     const target=parseFloat(m[0].replace(',','.'));if(isNaN(target))return;
-    const t0=performance.now();
+    const t0=(window.performance&&performance.now)?performance.now():Date.now();
     (function step(t){const p=Math.min(1,(t-t0)/700);el.textContent=String(Math.round(target*(0.2+0.8*p)*10)/10).replace('.',',');if(p<1)requestAnimationFrame(step);else el.textContent=el.textContent})(t0);
   });
   // sliding nav indicator
@@ -861,6 +875,21 @@ function animPack(){
   });
 }
 function confetti(){for(let i=0;i<50;i++){const c=document.createElement('div');c.className='confetti';c.style.left=Math.random()*100+'vw';c.style.background=['#56e4db','#a598ff','#ffcc78','#ff8e9d'][i%4];c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=(Math.random()*0.4)+'s';document.body.appendChild(c);setTimeout(function(){c.remove()},3800)}}
+
+function polishPack(){
+  // staggered card entrance
+  document.querySelectorAll('#content .card,#content .kpi,#content .chartcard,#content .l28-card,#main .card,#main .kpi,#main .chartcard').forEach(function(c,i){c.style.animationDelay=Math.min(i*45,400)+'ms'});
+  // button ripple
+  if(!window._rippleBound){window._rippleBound=1;
+    document.addEventListener('click',function(e){
+      const b=e.target.closest('.btn,.miniBtn,.l28-btn,.zonebtn');if(!b)return;
+      const r=b.getBoundingClientRect(),s=document.createElement('span');
+      s.className='ripple';const d=Math.max(r.width,r.height);
+      s.style.width=s.style.height=d+'px';s.style.left=(e.clientX-r.left-d/2)+'px';s.style.top=(e.clientY-r.top-d/2)+'px';
+      b.appendChild(s);setTimeout(function(){s.remove()},550);
+    },true);
+  }
+}
 
 </script>
 </body>
