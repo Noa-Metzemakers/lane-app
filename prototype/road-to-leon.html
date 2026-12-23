@@ -131,7 +131,7 @@ td input{width:64px;background:var(--bg);border:1px solid var(--line);color:var(
 @media(max-width:700px){
   .shell{display:block}.side{display:none}main{padding:22px 16px 120px}
   .week{grid-template-columns:repeat(4,1fr)}.inputrow{grid-template-columns:1fr}
-  .mobileNav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(9,1fr);gap:2px;background:var(--sidebar);border-top:1px solid var(--line);padding:7px 4px max(7px,env(safe-area-inset-bottom));z-index:5}
+  .mobileNav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;background:var(--sidebar);border-top:1px solid var(--line);padding:7px 4px max(7px,env(safe-area-inset-bottom));z-index:5}
   .mobileNav button{min-width:0;background:none;border:0;color:var(--muted);font-size:9px;display:grid;gap:2px;justify-items:center;padding:4px 0}
   .mobileNav button.active{color:var(--accent)}
   .mobileNav span{font-size:17px}
@@ -374,6 +374,8 @@ function perfScore(){
     cats.push({label:'Voeding',val:Math.round(Math.min(100,ka/ng.k*100)),detail:Math.round(ka)+' / '+ng.k+' kcal gemiddeld'});}
   const prs=curPrs();const p100=prs.find(function(p){return /100m vrije slag/i.test(p[0])});
   if(p100&&parseTimeStr(p100[1])){const f=finaPts(p100[0],p100[1],'LC')||0;cats.push({label:'Zwemmen',val:Math.round(Math.min(100,f/11)),detail:(f||'\u2014')+' FINA punten'});}
+  else{const ss=weekSwimStats(new Date().toISOString().slice(0,10));
+    if(ss.count)cats.push({label:'Zwemmen',val:Math.round(Math.min(100,ss.count/4*100)),detail:ss.count+' sessies · '+(ss.vol/1000).toFixed(1).replace('.',',')+' km deze week'});}
   const sd=strengthDone();const allKeys=Object.keys(STRENGTH).reduce(function(a,d){return a.concat(STRENGTH[d].vast.map(function(_,i){return d+'|vast:'+i}).concat(STRENGTH[d].groen.map(function(_,i){return d+'|groen:'+i})))},[]);
   if(allKeys.length){const done=allKeys.filter(function(k){return sd[k]}).length;cats.push({label:'Kracht',val:Math.round(done/allKeys.length*100),detail:done+' / '+allKeys.length+' oefeningen afgevinkt'});}
   const sl=sleepLog().slice(-7);
@@ -405,12 +407,15 @@ function weekStats(){
   const sleepAvg=avgOf(slW.map(function(s){return s.h||0}));
   const races=curRaces().filter(function(r){return r.d>=days[0]&&r.d<=days[6]});
   const racesRes=races.filter(function(r){return r.res}).length;
-  return {days:days,today:today,train:train,kcalAvg:kcalAvg,protAvg:protAvg,mealsDays:mealsDays,wDelta:wDelta,wCount:wW.length,sleepAvg:sleepAvg,sleepCount:slW.length,races:races.length,racesRes:racesRes,prs:curPrs().length,goals:goalsList().length};
+  const sws=weekSwimStats(today);
+  return {days:days,today:today,train:train,swimCount:sws.count,swimVol:sws.vol,kcalAvg:kcalAvg,protAvg:protAvg,mealsDays:mealsDays,wDelta:wDelta,wCount:wW.length,sleepAvg:sleepAvg,sleepCount:slW.length,races:races.length,racesRes:racesRes,prs:curPrs().length,goals:goalsList().length};
 }
 function weekReportHtml(){
   const s=weekStats();const ws=s.days[0];
   const rows=[
     ['Trainingssessies (gepland week)',''+s.train],
+    ['Zwemsessies gelogd',''+s.swimCount],
+    ['Zwemvolume deze week',(s.swimVol/1000).toFixed(1).replace('.',',')+' km'],
     ['Maaltijden gelogd',''+s.mealsDays+' / 7 dagen'],
     ['Gemiddelde kcal per dag',Math.round(s.kcalAvg)+' kcal'],
     ['Gemiddeld eiwit per dag',Math.round(s.protAvg)+' g'],
@@ -427,7 +432,7 @@ function weekReportHtml(){
 function csvEscape(v){return '"'+String(v).replace(/"/g,'""')+'"'}
 function weekReportCsv(){
   const s=weekStats();
-  const lines=[['Week van',s.days[0]],['Periode',s.days[0]+' t/m '+s.days[6]],[],['Statistiek','Waarde'],['Trainingssessies (gepland)',s.train],['Maaltijden gelogd (dagen)',s.mealsDays],['Gem kcal/dag',Math.round(s.kcalAvg)],['Gem eiwit/dag (g)',Math.round(s.protAvg)],['Slaapgemiddelde (u)',s.sleepCount?s.sleepAvg.toFixed(2):''],['Gewicht delta (kg)',s.wDelta],['Wedstrijden',s.races],['Wedstrijden met resultaat',s.racesRes],['Aantal pbests',s.prs],['Actieve doelen',s.goals],[],['Doelen']];
+  const lines=[['Week van',s.days[0]],['Periode',s.days[0]+' t/m '+s.days[6]],[],['Statistiek','Waarde'],['Trainingssessies (gepland)',s.train],['Zwemsessies gelogd',s.swimCount],['Zwemvolume (m)',s.swimVol],['Maaltijden gelogd (dagen)',s.mealsDays],['Gem kcal/dag',Math.round(s.kcalAvg)],['Gem eiwit/dag (g)',Math.round(s.protAvg)],['Slaapgemiddelde (u)',s.sleepCount?s.sleepAvg.toFixed(2):''],['Gewicht delta (kg)',s.wDelta],['Wedstrijden',s.races],['Wedstrijden met resultaat',s.racesRes],['Aantal pbests',s.prs],['Actieve doelen',s.goals],[],['Doelen']];
   goalsList().forEach(function(g){lines.push([g.label,g.cur+' / '+g.target+' '+g.unit+(g.deadline?' (deadline '+g.deadline+')':'')])});
   return lines.map(function(r){return r.map(csvEscape).join(';')}).join('\r\n');
 }
@@ -444,6 +449,65 @@ function genNotifs(){
   if(!(mealsLog()[today]||[]).length)out.push({id:'m',t:'\ud83c\udf7d\ufe0f Nog geen maaltijden gelogd vandaag.'});
   goalsList().filter(function(g){return g.deadline&&g.deadline>=today}).slice(0,2).forEach(function(g){out.push({id:'g'+g.id,t:'\ud83c\udfaf Doel deadline nakend: '+esc(g.label)+' v\u00f3\u00f3r '+g.deadline+'.'});});
   return out;
+}
+const swimLog=function(){return pget('swims',[])};
+const strengthLog=function(){return pget('strengthLog',[])};
+const STROKES=['vrije slag','rugslag','schoolslag','vlinderslag','wisselslag'];
+function swimNumName(dist,stroke){
+  if(!STROKES.includes(stroke))return null;
+  if(![50,100,200,400,800,1500].includes(Number(dist)))return null;
+  return dist+'m '+stroke;
+}
+function autoSwimPR(entry){
+  // PR-detectie: enkel bij test/wedstrijd met geldige tijd en standaard nummer
+  if(!entry.time)return {pr:false};
+  const num=swimNumName(entry.dist,entry.stroke);
+  if(!num)return {pr:false};
+  const s=parseTimeStr(entry.time);
+  if(!s)return {pr:false};
+  const prs=curPrs();
+  const idx=prs.findIndex(function(p){return p[0].toLowerCase()===num.toLowerCase()});
+  const course=entry.course==='SC'?'SC':'LC';
+  if(idx>=0){
+    const col=course==='SC'?2:1;
+    const cur=parseTimeStr(prs[idx][col]);
+    if(!cur||s<cur){
+      prs[idx][col]=entry.time;pset('prs',prs);
+      histPush({num:num,course:course,d:entry.d,t:entry.time});
+      return {pr:true,num:num,time:entry.time};
+    }
+    return {pr:false};
+  }
+  // nieuw nummer: voeg toe als PR
+  const row=[num,'',''];row[course==='SC'?2:1]=entry.time;
+  prs.push(row);pset('prs',prs);
+  histPush({num:num,course:course,d:entry.d,t:entry.time});
+  return {pr:true,num:num,time:entry.time};
+}
+function histPush(h){
+  const hist=histData().slice();
+  hist.push({num:h.num,course:h.course||'LC',d:h.d,t:h.t});
+  pset('history',hist);
+}
+function swimPRs(){
+  // PR per oefening uit strengthLog: max gewicht + max volume
+  const log=strengthLog();const byEx={};
+  log.forEach(function(l){
+    const vol=(l.sets||0)*(l.reps||0)*(l.w||0);
+    if(!byEx[l.ex])byEx[l.ex]={maxW:0,maxVol:0,count:0,last:null};
+    const b=byEx[l.ex];b.count++;b.last=l.d;
+    if((l.w||0)>b.maxW)b.maxW=l.w||0;
+    if(vol>b.maxVol)b.maxVol=Math.round(vol);
+  });
+  return byEx;
+}
+function weekSwimStats(today){
+  const days=weekDaysOf(today);
+  const sw=swimLog().filter(function(s){return s.d>=days[0]&&s.d<=days[6]});
+  const vol=sw.reduce(function(a,s){return a+(Number(s.dist)||0)},0);
+  const byStroke={};
+  sw.forEach(function(s){byStroke[s.stroke]=(byStroke[s.stroke]||0)+(Number(s.dist)||0)});
+  return {count:sw.length,vol:vol,byStroke:byStroke,days:days};
 }
 function notifsHtml(){
   const read=notifsRead();
@@ -665,6 +729,34 @@ const routes={
   +'</div></div>'
   +'<div class="card" style="margin-top:16px"><h2>Alle tijden (nieuwste eerst)</h2><table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Tijd</th><th>Baan</th><th>FINA</th><th>Progressie</th></tr>'+rows+'</table></div>';
  },
+ zwemmen:function(){
+  const today=new Date().toISOString().slice(0,10);
+  const sw=swimLog().slice().sort(function(a,b){return b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))});
+  const ws=weekSwimStats(today);
+  const strokeOpts=STROKES.map(function(s){return '<option>'+s+'</option>'}).join('');
+  const volBars=ws.days.map(function(d){
+    const v=sw.filter(function(s){return s.d===d}).reduce(function(a,s){return a+(Number(s.dist)||0)},0);
+    return '<div class="bar '+(v>=3000?'hot':'')+' pt" data-tip="<b>'+esc(d)+'</b><br>'+(v/1000).toFixed(1).replace('.',',')+' km" style="height:'+Math.max(5,v/6000*64)+'px"><span>'+(v?v/1000:'')+'</span></div>';
+  }).join('')||'<p class="muted" style="font-size:12px">Nog geen sessies deze week.</p>';
+  const byStroke=Object.keys(ws.byStroke).map(function(k){
+    return cmpBar(k,(ws.byStroke[k]/1000).toFixed(1).replace('.',',')+' km',Math.max(1,ws.vol/1000),k==='vrije slag'?'#42DDD0':'#647EFF');
+  }).join('');
+  const rows=sw.length?sw.slice(0,40).map(function(s){
+    const idx=swimLog().indexOf(s);
+    return '<tr><td>'+esc(s.d)+'</td><td>'+esc(s.type||'training')+'</td><td style="font-weight:800;color:var(--cyan)">'+(Number(s.dist)||0).toLocaleString('nl-BE')+' m</td><td>'+esc(s.stroke||'—')+'</td><td>'+esc(s.time||'—')+'</td><td>'+esc(s.sets||'')+'</td><td>'+esc(s.note||'')+'</td><td><button class="btn" data-swedit="'+idx+'" style="padding:3px 8px">✏️</button> <button class="btn" data-swdel="'+idx+'" style="padding:3px 8px">✕</button></td></tr>';
+  }).join(''):'<tr><td colspan="8" class="muted">Nog geen zwemsessies gelogd.</td></tr>';
+  return head('Zwemmen · '+esc(profName()),'Zwemsessies & volume','Bij type "test" of "wedstrijd" met een tijd wordt automatisch je PR gecontroleerd.')
+  +'<div class="grid metrics">'
+  +'<div class="card"><div class="statlabel">Sessies deze week</div><div class="statvalue cyan">'+ws.count+'</div><div class="statfoot">van '+weekKeyOf(today)+'</div></div>'
+  +'<div class="card"><div class="statlabel">Volume deze week</div><div class="statvalue purple">'+(ws.vol/1000).toFixed(1).replace('.',',')+' km</div><div class="statfoot">'+ws.vol.toLocaleString('nl-BE')+' m</div></div>'
+  +'<div class="card"><div class="statlabel">Sessies totaal</div><div class="statvalue yellow">'+sw.length+'</div><div class="statfoot">gelogd</div></div>'
+  +'<div class="card"><div class="statlabel">Beste 100m vrij (LC)</div><div class="statvalue">'+(function(){const p=curPrs().find(function(x){return /100m vrije slag/i.test(x[0])});return p?p[1]:'—'})()+'</div><div class="statfoot">pbest</div></div>'
+  +'</div><div class="grid twocol">'
+  +'<div class="card"><h2>Sessie loggen — '+today+'</h2><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr"><div class="field">Datum<input type="date" id="swD" value="'+today+'"></div><div class="field">Type<select id="swT"><option value="training">Training</option><option value="test">Test</option><option value="wedstrijd">Wedstrijd</option></select></div><div class="field">Baan<select id="swC"><option value="LC">50m bad (LC)</option><option value="SC">25m bad (SC)</option></select></div></div><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr"><div class="field">Afstand (m)<input type="number" min="25" max="15000" step="25" id="swDist" placeholder="3000"></div><div class="field">Slag<select id="swS">'+strokeOpts+'</select></div><div class="field">Tijd (optioneel)<input id="swTime" placeholder="bv. 53.88 of 4:28.50"></div></div><div class="inputrow" style="grid-template-columns:1fr"><div class="field">Sets / intervallen<input id="swSets" placeholder="bv. 10x100 @1:20 R30" maxlength="80"></div></div><div class="field" style="margin-bottom:10px">Notitie<input id="swN" placeholder="bv. goede technisch, benen moe" maxlength="120"></div><button class="btn primary" id="swAdd" style="width:100%">+ Sessie toevoegen</button><p class="muted" style="font-size:11px;margin-top:8px">Tip: bij test/wedstrijd op 50-1500m met slag wordt je pbest automatisch mee geüpdatet bij een PR.</p></div>'
+  +'<div class="chartcard"><h2>📊 Volume per dag deze week</h2><div class="bars" style="height:80px">'+volBars+'</div><p class="muted" style="font-size:11px;margin-top:22px">cyaan = 3 km of meer · in km · hover voor details</p>'+(byStroke?'<h2 style="margin-top:18px">Per slag (deze week)</h2>'+byStroke:'')+'</div>'
+  +'</div>'
+  +'<div class="card" style="margin-top:16px"><h2>Geschiedenis ('+sw.length+')</h2><table><tr><th>Datum</th><th>Type</th><th>Afstand</th><th>Slag</th><th>Tijd</th><th>Sets</th><th>Notitie</th><th></th></tr>'+rows+'</table></div>';
+ },
  week:function(){
   const wk=curWeek()||WEEK;
   const todayIdx=(new Date().getDay()+6)%7;
@@ -747,8 +839,33 @@ const routes={
     if(s.groen.length)inner+='<p class="muted" style="font-size:12px;margin:14px 0 4px;font-weight:700">Groene oefeningen — kies er 3-4:</p>'+rows(s.groen,day+'|groen');
     return '<div class="card flipCard"><div class="flipInner"><div class="flipFace">'+'<h2>'+esc(day)+'</h2>'+inner+'</div><div class="flipFace flipBack muted">Tik nogmaals om terug te draaien</div></div></div>';
   }).join('');
-  return head('Kracht & dryland · '+esc(profName()),'Sterker uit het water','Witte oefeningen = allemaal doen · groene = kies 3-4')
-  +'<div class="grid">'+cards+'</div>';
+  const today=new Date().toISOString().slice(0,10);
+  const slog=strengthLog().slice().sort(function(a,b){return b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))});
+  const prs=swimPRs();
+  const exNames=Object.keys(STRENGTH).reduce(function(a,d){return a.concat(STRENGTH[d].vast.map(function(x){return x[0]})).concat(STRENGTH[d].groen.map(function(x){return x[0]}))},[]);
+  const exOpts=Array.from(new Set(exNames)).sort().map(function(e){return '<option>'+esc(e)+'</option>'}).join('');
+  const ws=weekDaysOf(today);
+  const wkLog=slog.filter(function(l){return l.d>=ws[0]&&l.d<=today});
+  const wkVol=wkLog.reduce(function(a,l){return a+(l.sets||0)*(l.reps||0)*(l.w||0)},0);
+  const prRows=Object.keys(prs).sort().map(function(e){
+    const p=prs[e];
+    return '<tr><td style="text-align:left"><b>'+esc(e)+'</b></td><td style="font-weight:800;color:var(--cyan)">'+p.maxW+' kg</td><td>'+p.maxVol.toLocaleString('nl-BE')+' kg</td><td>'+p.count+'x</td><td>'+esc(p.last||'')+'</td></tr>';
+  }).join('');
+  const logRows=slog.length?slog.slice(0,40).map(function(l){
+    const idx=strengthLog().indexOf(l);
+    return '<tr><td>'+esc(l.d)+'</td><td style="text-align:left">'+esc(l.ex)+'</td><td>'+l.sets+'</td><td>'+l.reps+'</td><td>'+l.w+' kg</td><td style="font-weight:800">'+Math.round((l.sets||0)*(l.reps||0)*(l.w||0)).toLocaleString('nl-BE')+' kg</td><td><button class="btn" data-stedit="'+idx+'" style="padding:3px 8px">✏️</button> <button class="btn" data-stdel="'+idx+'" style="padding:3px 8px">✕</button></td></tr>';
+  }).join(''):'<tr><td colspan="8" class="muted">Nog geen krachtsessies gelogd.</td></tr>';
+  return head('Kracht & dryland · '+esc(profName()),'Sterker uit het water','Witte oefeningen = allemaal doen · groene = kies 3-4 · log hieronder sets×reps×gewicht')
+  +'<div class="grid metrics">'
+  +'<div class="card"><div class="statlabel">Volume deze week</div><div class="statvalue cyan">'+(wkVol/1000).toFixed(1).replace('.',',')+'k kg</div><div class="statfoot">'+wkLog.length+' entries</div></div>'
+  +'<div class="card"><div class="statlabel">Entries totaal</div><div class="statvalue purple">'+slog.length+'</div><div class="statfoot">gelogd</div></div>'
+  +'<div class="card"><div class="statlabel">Oefeningen met PR</div><div class="statvalue yellow">'+Object.keys(prs).length+'</div><div class="statfoot">van '+exNames.length+' oefeningen</div></div>'
+  +'<div class="card"><div class="statlabel">Afgevinkt (checklist)</div><div class="statvalue">'+Object.keys(done).filter(function(k){return done[k]}).length+'</div><div class="statfoot">van de geplande lijst</div></div>'
+  +'</div>'
+  +'<div class="card"><h2>Sessie loggen — '+today+'</h2><div class="inputrow" style="grid-template-columns:1fr 2fr"><div class="field">Datum<input type="date" id="stD" value="'+today+'"></div><div class="field">Oefening<select id="stEx">'+exOpts+'</select></div></div><div class="inputrow" style="grid-template-columns:1fr 1fr 1fr"><div class="field">Sets<input type="number" min="1" max="20" id="stS" placeholder="4"></div><div class="field">Reps<input type="number" min="1" max="100" id="stR" placeholder="8"></div><div class="field">Gewicht (kg)<input type="number" min="0" max="500" step="0.5" id="stW" placeholder="60"></div></div><button class="btn primary" id="stAdd" style="width:100%">+ Log sets×reps×gewicht</button><p class="muted" style="font-size:11px;margin-top:8px">Volume = sets × reps × gewicht. Hoogste gewicht per oefening = PR.</p></div>'
+  +'<div class="grid" style="margin-top:16px">'+cards+'</div>'
+  +'<div class="card" style="margin-top:16px"><h2>🏋️ PRs per oefening</h2>'+(prRows?'<table><tr><th style="text-align:left">Oefening</th><th>Max gewicht (PR)</th><th>Max volume</th><th>Aantal</th><th>Laatste</th></tr>'+prRows+'</table>':'<p class="muted" style="font-size:13px">Nog geen PRs — log je eerste sessie hierboven.</p>')+'</div>'
+  +'<div class="card" style="margin-top:16px"><h2>Gewichtssessies ('+slog.length+')</h2><table><tr><th>Datum</th><th style="text-align:left">Oefening</th><th>Sets</th><th>Reps</th><th>Gewicht</th><th>Volume</th><th></th></tr>'+logRows+'</table></div>';
  },
   setup:function(){
   const days=['Ma','Di','Wo','Do','Vr','Za','Zo'];
@@ -867,7 +984,7 @@ const routes={
  }
 };
 
-const NAV=[['dashboard','🏠','Dashboard'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['herstel','😴','Herstel'],['doelen','🎯','Doelen'],['instellingen','⚙️','Instellingen']];
+const NAV=[['dashboard','🏠','Dashboard'],['zwemmen','🏊','Zwemmen'],['week','📅','Week'],['voeding','🍽️','Voeding'],['kracht','💪','Kracht'],['tijden','🏆','Tijden'],['lactaat','🧪','Lactaat'],['herstel','😴','Herstel'],['doelen','🎯','Doelen'],['instellingen','⚙️','Instellingen']];
 let current='dashboard';let selNum=null;
 
 function bind(){
@@ -1124,6 +1241,69 @@ function bind(){
         const gl=goalsList();const g=gl.find(function(x){return x.id===b.dataset.gdel});
         if(!confirm('Doel "'+(g?g.label:'')+'" verwijderen?'))return;
         pset('goals',gl.filter(function(x){return x.id!==b.dataset.gdel}));render();
+      };
+    });
+  }
+  if(current==='zwemmen'){
+    const swAdd=document.getElementById('swAdd');
+    if(swAdd)swAdd.onclick=function(){
+      const d=document.getElementById('swD').value,type=document.getElementById('swT').value,course=document.getElementById('swC').value;
+      const dist=parseInt(document.getElementById('swDist').value,10);
+      const stroke=document.getElementById('swS').value,time=document.getElementById('swTime').value.trim();
+      const sets=document.getElementById('swSets').value.trim(),note=document.getElementById('swN').value.trim();
+      if(!d||!(dist>0)){alert('Vul een geldige datum en afstand in.');return}
+      const entry={id:'s'+Date.now().toString(36),d:d,type:type,course:course,dist:dist,stroke:stroke,time:time,sets:sets,note:note};
+      const sw=swimLog();sw.push(entry);pset('swims',sw);
+      const pr=autoSwimPR(entry);
+      render();
+      if(pr.pr){confetti();alert('🏆 Nieuw PR op '+pr.num+': '+pr.time+' !');}
+    };
+    document.querySelectorAll('[data-swedit]').forEach(function(b){
+      b.onclick=function(){
+        const sw=swimLog();const i=+b.dataset.swedit;if(!sw[i])return;
+        const s=sw[i];
+        const nd=prompt('Datum:',s.d);if(nd===null)return;
+        const ndist=parseInt(prompt('Afstand (m):',String(s.dist)),10);if(!(ndist>0))return;
+        const ntime=prompt('Tijd (leeg = geen):',s.time||'');if(ntime===null)return;
+        const ntype=prompt('Type (training/test/wedstrijd):',s.type||'training');if(ntype===null)return;
+        sw[i].d=nd;sw[i].dist=ndist;sw[i].time=ntime.trim();sw[i].type=ntype;
+        pset('swims',sw);render();
+      };
+    });
+    document.querySelectorAll('[data-swdel]').forEach(function(b){
+      b.onclick=function(){
+        const sw=swimLog();const i=+b.dataset.swdel;
+        if(!confirm('Zwemsessie van '+sw[i].d+' ('+sw[i].dist+' m) verwijderen?'))return;
+        sw.splice(i,1);pset('swims',sw);render();
+      };
+    });
+  }
+  if(current==='kracht'){
+    const stAdd=document.getElementById('stAdd');
+    if(stAdd)stAdd.onclick=function(){
+      const d=document.getElementById('stD').value,ex=document.getElementById('stEx').value;
+      const sets=parseInt(document.getElementById('stS').value,10),reps=parseInt(document.getElementById('stR').value,10),w=parseFloat(document.getElementById('stW').value);
+      if(!d||!(sets>0)||!(reps>0)||!(w>=0)){alert('Vul datum, sets, reps en gewicht in.');return}
+      const log=strengthLog();log.push({id:'k'+Date.now().toString(36),d:d,ex:ex,sets:sets,reps:reps,w:w});
+      pset('strengthLog',log);render();
+      const prs=swimPRs();const p=prs[ex];
+      if(p&&w>=p.maxW&&log.filter(function(l){return l.ex===ex&&l.w===w}).length===1){/* PR wordt automatisch shown in tabel */}
+    };
+    document.querySelectorAll('[data-stedit]').forEach(function(b){
+      b.onclick=function(){
+        const log=strengthLog();const i=+b.dataset.stedit;if(!log[i])return;
+        const l=log[i];
+        const ns=parseInt(prompt('Sets:',String(l.sets)),10);if(!(ns>0))return;
+        const nr=parseInt(prompt('Reps:',String(l.reps)),10);if(!(nr>0))return;
+        const nw=parseFloat(prompt('Gewicht (kg):',String(l.w)));if(!(nw>=0))return;
+        log[i].sets=ns;log[i].reps=nr;log[i].w=nw;pset('strengthLog',log);render();
+      };
+    });
+    document.querySelectorAll('[data-stdel]').forEach(function(b){
+      b.onclick=function(){
+        const log=strengthLog();const i=+b.dataset.stdel;
+        if(!confirm('Entry '+log[i].ex+' ('+log[i].d+') verwijderen?'))return;
+        log.splice(i,1);pset('strengthLog',log);render();
       };
     });
   }
