@@ -862,10 +862,13 @@ function animPack(){
   // count-up KPI cijfers
   document.querySelectorAll('.kpi .val,.statvalue').forEach(function(el){
     if(el.dataset.cu)return;el.dataset.cu=1;
-    const m=String(el.textContent).match(/[\d.,]+/);if(!m)return;
-    const target=parseFloat(m[0].replace(',','.'));if(isNaN(target))return;
+    const txt=String(el.textContent);
+    const m=txt.match(/^([\d]+(?:[.,]\d+)?)(.*)$/);if(!m)return;
+    const target=parseFloat(m[1].replace(',','.'));const suffix=m[2]||'';
+    if(isNaN(target)||target>99999)return;
+    if(target===0){el.textContent=txt;return}
     const t0=(window.performance&&performance.now)?performance.now():Date.now();
-    (function step(t){const p=Math.min(1,(t-t0)/700);el.textContent=String(Math.round(target*(0.2+0.8*p)*10)/10).replace('.',',');if(p<1)requestAnimationFrame(step);else el.textContent=el.textContent})(t0);
+    (function step(t){const p=Math.min(1,Math.max(0,(t-t0)/700));const v=Math.round(target*p*10)/10;el.textContent=String(v).replace('.',',')+suffix;if(p<1)requestAnimationFrame(step)})(t0);
   });
   // sliding nav indicator
   document.querySelectorAll('.nav,#desktopNav').forEach(function(nav){
