@@ -291,7 +291,7 @@ function greetingCard(name){
   const today=new Date().toISOString().slice(0,10);
   let seen=null;try{seen=localStorage.getItem(greetKey())}catch(e){}
   if(seen===today)return '';
-  try{localStorage.setItem(greetKey(),today)}catch(e){}
+  try{localStorage.setItem(greetKey(),new Date().toISOString().slice(0,10))}catch(e){}
   return '<div class="greetCard" id="greetCard"><div style="display:flex;align-items:center;gap:14px"><img src="icons/rtl-logo.png" style="width:54px;height:54px;border-radius:16px;object-fit:cover"><div><div class="hi">👋 Hello '+esc(name)+'!</div><div class="sub">Fijne dag — hover of klik voor het volle scherm</div></div></div><button class="btn greetClose" id="greetClose">✕ Sluiten</button></div>';
 }
 function bindGreet(name){
