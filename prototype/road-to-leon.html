@@ -111,23 +111,6 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 @keyframes lanePulse{0%,100%{box-shadow:0 12px 38px #0004,0 0 0 0 rgba(86,228,219,.55)}50%{box-shadow:0 12px 38px #0004,0 0 0 14px rgba(86,228,219,0)}}
 @keyframes btnGlow{0%,100%{box-shadow:0 0 0 0 rgba(120,240,230,.7)}50%{box-shadow:0 0 0 8px rgba(120,240,230,0)}}
 #rtlApplyUpdate{animation:btnGlow 1.2s ease-in-out infinite;font-weight:800}
-[data-theme=light]{color:#16213a;background:#eef2fa;--bg:#eef2fa;--panel:#ffffff;--sub:#e7edf7;--line:#d5deec;--muted:#5b6b87}
-[data-theme=light] body{background:#eef2fa;color:#16213a}
-[data-theme=light] .card,[data-theme=light] .chartcard,[data-theme=light] .kpi,[data-theme=light] .l28-card,[data-theme=light] .day{background:linear-gradient(145deg,#ffffff,#eef3fb)!important;border-color:var(--line)!important}
-[data-theme=light] .side{background:#ffffff;border-right:1px solid var(--line)}
-[data-theme=light] .scheduleitem,[data-theme=light] .l28-subrow{background:#eef3fb}
-[data-theme=light] .field input,[data-theme=light] .field select,[data-theme=light] .field textarea{background:#fff;color:#16213a;border-color:var(--line)}
-[data-theme=light] .nav button{color:#5b6b87}
-[data-theme=light] .nav button.active,[data-theme=light] .nav button:hover{background:#e3ecf9;color:#16213a}
-[data-theme=light] .task{border-bottom-color:#d5deec}
-[data-theme=light] th,[data-theme=light] td{border-color:#d5deec}
-[data-theme=light] .modal{background:#fff}
-[data-theme=light] .charttip{background:#16213a;color:#fff}
-[data-theme=light] .charttip b{color:#56e4db}
-.themeBtn{width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
-.themeBtn .ic{display:inline-block}
-.themeBtn.swap .ic{animation:themeSpin .55s cubic-bezier(.34,1.56,.64,1)}
-@keyframes themeSpin{0%{transform:rotate(-200deg) scale(.3);opacity:0}100%{transform:rotate(0deg) scale(1);opacity:1}}
 .mobileNav{display:none}
 .backLane{display:none}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
@@ -139,7 +122,7 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
   <aside class="side">
     <div class="logo" style="padding:2px 6px 10px"><img src="icons/rtl-logo.png" alt="Road to Leon" style="width:100%;height:auto;border-radius:16px;display:block"><div style="font:800 24px 'Outfit',sans-serif;letter-spacing:2px;margin-top:10px;text-align:center">ROAD TO <span style="color:var(--cyan)">LEON</span></div></div>
     <div class="tagline">PROTOTYPE · 2026-2027</div>
-    <div style="padding:0 10px 10px"><button class="btn themeBtn" id="themeBtn" style="width:100%" title="Wissel donker/licht"><span class="ic" id="themeIcon">🌙</span> <span id="themeLab">Donker</span></button></div><div class="profsel" style="display:flex;gap:6px"><select id="profSel" title="Profiel" style="flex:1"></select><button class="btn" id="profAdd" title="Nieuw profiel aanmaken" style="padding:10px 12px">+</button></div>
+    <div class="profsel" style="display:flex;gap:6px"><select id="profSel" title="Profiel" style="flex:1"></select><button class="btn" id="profAdd" title="Nieuw profiel aanmaken" style="padding:10px 12px">+</button></div>
     <nav id="nav" class="nav"></nav>
     <div style="margin-top:auto;padding:10px"><a class="btn" style="display:block;text-align:center;text-decoration:none" href="../index.html">← Terug naar LANE</a></div>
   </aside>
@@ -273,6 +256,12 @@ function blocksHtml(blocks){return blocks.map(function(b){return '<div class="sc
 function weightBars(){return weights().slice(-10).map(function(x){return '<div class="b" style="flex:1;min-width:0;background:linear-gradient(180deg,#56e4db,#2b7f8c);border-radius:6px 6px 0 0;min-height:4px;height:'+Math.max(4,(x.w-60)*22)+'px;position:relative"><span style="position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)">'+x.w+'</span></div>'}).join('')}
 function head(eyebrow,title,sub){return '<div class="head"><div class="eyebrow">'+eyebrow+'</div><h1>'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'')+'</div>'}
 
+function scoreRing(pct,label,val){
+  pct=Math.max(0,Math.min(100,pct));
+  const r=52,c=2*Math.PI*r,off=c*(1-pct/100);
+  return '<div style="text-align:center"><svg viewBox="0 0 130 130" style="width:130px;height:130px"><circle cx="65" cy="65" r="'+r+'" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="12"/><circle cx="65" cy="65" r="'+r+'" fill="none" stroke="#56e4db" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'" transform="rotate(-90 65 65)"/><text x="65" y="62" text-anchor="middle" fill="#e8edfb" font-size="24" font-weight="800">'+val+'</text><text x="65" y="82" text-anchor="middle" fill="#92a1be" font-size="10">'+label+'</text></svg></div>';
+}
+function cmpBar(label,v,max,color){const pct=max?Math.min(100,v/max*100):0;return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+label+'</span><b>'+v+'</b></div><div style="height:9px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:'+pct+'%;border-radius:20px;background:'+color+'"></div></div></div>'}
 function fmtTime(sec){const m=Math.floor(sec/60),r=sec-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',').padStart(m?5:4,'0')}
 function progressFor(num){
   const n=num.toLowerCase();
@@ -449,6 +438,10 @@ const routes={
   +'</div>'
   +'<h2 style="font:600 15px \'Outfit\',sans-serif;margin:16px 0 8px">Beste per seizoen</h2><table><tr><th style="text-align:left">Seizoen</th><th style="text-align:left">Beste</th><th>Aantal</th></tr>'+(seasonRows||'<tr><td colspan="3" class="muted">—</td></tr>')+'</table>'
   +(splits.length?'<h2 style="font:600 15px \'Outfit\',sans-serif;margin:16px 0 8px">Splits (laatste wedstrijd)</h2><p>'+esc(splits[splits.length-1].join(' · '))+'</p>':'')
+  +'</div></div>'
+  +'<div class="grid twocol" style="margin-top:16px"><div class="chartcard" style="display:flex;flex-direction:column;align-items:center;gap:6px"><h2>🎯 Score</h2>'+scoreRing(best?(finaPts(selNum,list.reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t,'LC')||0)/11:'0','FINA/1100',(finaPts(selNum,list.reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t,'LC')||0))+'</div>'
+  +'<div class="chartcard"><h2>⚖️ Vergelijking</h2>'
+  +(function(){const lc=list.filter(function(x){return x.course!=='SC'});const sc=list.filter(function(x){return x.course==='SC'});const bl=lc.length?Math.min.apply(null,lc.map(function(x){return parseTimeStr(x.t)})):null;const bs=sc.length?Math.min.apply(null,sc.map(function(x){return parseTimeStr(x.t)})):null;const mx=Math.max(bl||0,bs||0)||1;return cmpBar('Groot bad (LC)',bl?fmtTime(bl):'—',mx,'#56e4db')+cmpBar('Klein bad (SC)',bs?fmtTime(bs):'—',mx,'#a598ff')+cmpBar('FINA LC',finaPts(selNum,list.reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t,'LC')||0,1100,'#ffcc78')+cmpBar('FINA SC',(bs?finaPts(selNum,bs?list.filter(function(x){return x.course==='SC'}).reduce(function(a,x){return parseTimeStr(x.t)<parseTimeStr(a.t)?x:a}).t:'','SC'):null)||0,1100,'#ff8e9d')})()
   +'</div></div>'
   +'<div class="card" style="margin-top:16px"><h2>Alle tijden (nieuwste eerst)</h2><table><tr><th style="text-align:left">Datum</th><th style="text-align:left">Tijd</th><th>Baan</th><th>FINA</th><th>Progressie</th></tr>'+rows+'</table></div>';
  },
@@ -802,10 +795,6 @@ document.getElementById('profAdd').onclick=function(){
   const id='p'+Date.now().toString(36);
   ps.push({id:id,name:name});store.set('profiles',ps);store.set('active',id);render();window.scrollTo(0,0);
 };
-function applyTheme(t){document.documentElement.dataset.theme=t||'';const b=document.getElementById('themeIcon');const l=document.getElementById('themeLab');if(b)b.textContent=(t==='light')?'☀️':'🌙';if(l)l.textContent=(t==='light')?'Licht':'Donker'}
-function toggleTheme(){const cur=document.documentElement.dataset.theme==='light'?'light':'dark';const nx=cur==='light'?'dark':'light';const b=document.getElementById('themeBtn');if(b){b.classList.remove('swap');void b.offsetWidth;b.classList.add('swap')}applyTheme(nx);store.set('theme',nx)}
-applyTheme(store.get('theme','dark'));
-document.getElementById('themeBtn').onclick=toggleTheme;
 render();rtlCloudInit();
 function rtlGlassCursor(){document.addEventListener('mousemove',function(e){var t=e.target&&e.target.closest?e.target.closest('.btn,.miniBtn,.pill,.l28-btn,.zonebtn,.chip,.l28-tag,.laneBadge,.card,.kpi,.chartcard,.day,.l28-card,.l28-day,.note,.rowitem,.scheduleitem,.task,.tile'):null;if(!t)return;var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')},true)}rtlGlassCursor();
 if('serviceWorker' in navigator){
