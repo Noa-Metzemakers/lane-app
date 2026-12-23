@@ -224,6 +224,15 @@ svg circle.pt:hover{r:14px;fill:rgba(66,221,208,.35);stroke:#42DDD0;stroke-width
 .modaloverlay:not(.hidden){animation:fadeIn .2s ease}
 .modaloverlay:not(.hidden) .modal{animation:sheetIn .3s cubic-bezier(.22,1,.36,1)}
 
+/* v4.0: afdrukken / PDF — alleen content, geen chrome */
+@media print{
+  .side,.mobileNav,.backLane,#rtlUpdateNotice,.lane-update-notice,.bgWaves{display:none!important}
+  .shell{display:block!important}main{max-width:100%!important;padding:0!important}
+  body{background:#fff!important;color:#111!important}
+  .card,.chartcard,.kpi{background:#fff!important;color:#111!important;border-color:#ccc!important;box-shadow:none!important;break-inside:avoid}
+  .btn,.miniBtn{display:none!important}
+}
+
 </style>
 </head>
 <body><div class="bgWaves"></div>
@@ -393,62 +402,163 @@ function perfScoreHtml(){
   +'<p class="muted" style="font-size:11px;margin-top:8px">'+ps.cats.length+' van 7 categorie\u00ebn gemeten \u2014 ontbrekende data tellen niet mee als 0.</p></div></div>';
 }
 function weekStats(){
+  return periodStats('week');
+}
+function periodRange(period){
   const today=new Date().toISOString().slice(0,10);
-  const days=weekDaysOf(today);
+  if(period==='month'){const m=today.slice(0,7);return [m+'-01',today,m];}
+  const days=weekDaysOf(today);return [days[0],days[6],'week van '+days[0]];
+}
+function periodDays(start,end){
+  const out=[];const d=new Date(start+'T12:00:00');const e=new Date(end+'T12:00:00');
+  while(d<=e){out.push(d.toISOString().slice(0,10));d.setDate(d.getDate()+1);}
+  return out;
+}
+function periodStats(period){
+  const r=periodRange(period);const days=periodDays(r[0],r[1]);const today=r[1];
   const ml=mealsLog();const w=weights();const sl=sleepLog();
   const wk=curWeek()||WEEK;
-  let train=0,trainM=0;wk.forEach(function(d){d.blocks.forEach(function(b){if(/training/i.test(b[1])){train++;trainM+=0}})});
+  let train=0;wk.forEach(function(d){d.blocks.forEach(function(b){if(/training/i.test(b[1]))train++})});
   const kcalAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).k}));
   const protAvg=avgOf(days.map(function(d){return mealTotals(ml[d]||[]).p}));
   const mealsDays=days.filter(function(d){return (ml[d]||[]).length>0}).length;
-  const wW=w.filter(function(x){return x.d>=days[0]&&x.d<=today});
+  const wW=w.filter(function(x){return x.d>=r[0]&&x.d<=r[1]});
   const wDelta=wW.length>1?+(wW[wW.length-1].w-wW[0].w).toFixed(1):0;
-  const slW=sl.filter(function(x){return x.d>=days[0]&&x.d<=today});
+  const slW=sl.filter(function(x){return x.d>=r[0]&&x.d<=r[1]});
   const sleepAvg=avgOf(slW.map(function(s){return s.h||0}));
-  const races=curRaces().filter(function(r){return r.d>=days[0]&&r.d<=days[6]});
-  const racesRes=races.filter(function(r){return r.res}).length;
-  const sws=weekSwimStats(today);
-  return {days:days,today:today,train:train,swimCount:sws.count,swimVol:sws.vol,kcalAvg:kcalAvg,protAvg:protAvg,mealsDays:mealsDays,wDelta:wDelta,wCount:wW.length,sleepAvg:sleepAvg,sleepCount:slW.length,races:races.length,racesRes:racesRes,prs:curPrs().length,goals:goalsList().length};
+  const races=curRaces().filter(function(x){return x.d>=r[0]&&x.d<=r[1]});
+  const sw=swimLog().filter(function(s){return s.d>=r[0]&&s.d<=r[1]});
+  return {period:period,start:r[0],end:r[1],label:r[2],days:days,today:today,train:train,swimCount:sw.length,swimVol:sw.reduce(function(a,s){return a+(Number(s.dist)||0)},0),kcalAvg:kcalAvg,protAvg:protAvg,mealsDays:mealsDays,wDelta:wDelta,wCount:wW.length,sleepAvg:sleepAvg,sleepCount:slW.length,races:races.length,racesRes:races.filter(function(x){return x.res}).length,prs:curPrs().length,prCount:pget('prLog',[]).filter(function(p){return p.d>=r[0]&&p.d<=r[1]}).length,goals:goalsList().length,strengthCount:strengthLog().filter(function(l){return l.d>=r[0]&&l.d<=r[1]}).length};
 }
-function weekReportHtml(){
-  const s=weekStats();const ws=s.days[0];
-  const rows=[
+let repPeriod='week';
+function reportRows(s){
+  return [
     ['Trainingssessies (gepland week)',''+s.train],
-    ['Zwemsessies gelogd',''+s.swimCount],
-    ['Zwemvolume deze week',(s.swimVol/1000).toFixed(1).replace('.',',')+' km'],
-    ['Maaltijden gelogd',''+s.mealsDays+' / 7 dagen'],
+    ['Zwemsessies gelogd',s.swimCount+' · '+(s.swimVol/1000).toFixed(1).replace('.',',')+' km'],
+    ['Krachtsessies gelogd',''+s.strengthCount],
+    ['Maaltijden gelogd',s.mealsDays+' / '+s.days.length+' dagen'],
     ['Gemiddelde kcal per dag',Math.round(s.kcalAvg)+' kcal'],
     ['Gemiddeld eiwit per dag',Math.round(s.protAvg)+' g'],
-    ['Slaapgemiddelde',s.sleepCount?s.sleepAvg.toFixed(1).replace('.',',')+' u ('+s.sleepCount+' nachten)':'\u2014'],
-    ['Gewicht deze week',s.wCount+(s.wDelta?(' ('+(s.wDelta>0?'+':'')+s.wDelta+' kg)'):'')],
-    ['Wedstrijden deze week',s.races+(s.racesRes?' ('+s.racesRes+' met resultaat)':'')],
+    ['Slaapgemiddelde',s.sleepCount?s.sleepAvg.toFixed(1).replace('.',',')+' u ('+s.sleepCount+' nachten)':'—'],
+    ['Gewicht in periode',s.wCount+(s.wDelta?(' ('+(s.wDelta>0?'+':'')+s.wDelta+' kg)'):'')],
+    ['Wedstrijden',s.races+(s.racesRes?' ('+s.racesRes+' met resultaat)':'')],
+    ['Nieuwe PRs',s.prCount],
     ['Aantal pbests bijgehouden',''+s.prs],
     ['Actieve doelen',''+s.goals]
   ];
-  return '<table><tr><th style="text-align:left">Week '+ws+'</th><th style="text-align:left">Waarde</th></tr>'
-  +rows.map(function(r){return '<tr><td style="text-align:left">'+esc(r[0])+'</td><td style="text-align:left;font-weight:800">'+esc(r[1])+'</td></tr>'}).join('')
-  +'</table><p style="margin:12px 0 0"><button class="btn" id="csvExport">\u2b07\ufe0f Weekrapport exporteren (CSV)</button></p>';
+}
+function reportCardHtml(){
+  const s=periodStats(repPeriod);
+  return '<table><tr><th style="text-align:left">'+esc(s.label)+'</th><th style="text-align:left">Waarde</th></tr>'
+  +reportRows(s).map(function(r){return '<tr><td style="text-align:left">'+esc(r[0])+'</td><td style="text-align:left;font-weight:800">'+esc(r[1])+'</td></tr>'}).join('')
+  +'</table><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn '+(repPeriod==='week'?'primary':'')+'" data-period="week">Week</button><button class="btn '+(repPeriod==='month'?'primary':'')+'" data-period="month">Maand</button><button class="btn" id="csvExport">⬇️ CSV</button><button class="btn" id="repPrint">🖨️ PDF / afdrukken</button></div>';
 }
 function csvEscape(v){return '"'+String(v).replace(/"/g,'""')+'"'}
-function weekReportCsv(){
-  const s=weekStats();
-  const lines=[['Week van',s.days[0]],['Periode',s.days[0]+' t/m '+s.days[6]],[],['Statistiek','Waarde'],['Trainingssessies (gepland)',s.train],['Zwemsessies gelogd',s.swimCount],['Zwemvolume (m)',s.swimVol],['Maaltijden gelogd (dagen)',s.mealsDays],['Gem kcal/dag',Math.round(s.kcalAvg)],['Gem eiwit/dag (g)',Math.round(s.protAvg)],['Slaapgemiddelde (u)',s.sleepCount?s.sleepAvg.toFixed(2):''],['Gewicht delta (kg)',s.wDelta],['Wedstrijden',s.races],['Wedstrijden met resultaat',s.racesRes],['Aantal pbests',s.prs],['Actieve doelen',s.goals],[],['Doelen']];
-  goalsList().forEach(function(g){lines.push([g.label,g.cur+' / '+g.target+' '+g.unit+(g.deadline?' (deadline '+g.deadline+')':'')])});
+function reportCsv(period){
+  const s=periodStats(period||repPeriod);
+  const lines=[['Rapport',s.label],['Periode',s.start+' t/m '+s.end],[],['Statistiek','Waarde']].concat(reportRows(s).map(function(r){return [r[0],r[1]]}));
+  lines.push([],['Doelen']);
+  goalsList().forEach(function(g){lines.push([g.label,(g.cur!==undefined&&g.cur!==null?g.cur:g.start)+' / '+g.target+' '+g.unit+(g.deadline?' (deadline '+g.deadline+')':'')])});
   return lines.map(function(r){return r.map(csvEscape).join(';')}).join('\r\n');
 }
+function reportPrintHtml(period){
+  const s=periodStats(period||repPeriod);
+  return '<h1 style="font-family:Inter,sans-serif">Road to Leon — Rapport</h1><p style="color:#555">'+esc(s.label)+' · '+esc(s.start)+' t/m '+esc(s.end)+' · '+esc(profName())+'</p>'
+  +'<table style="width:100%;border-collapse:collapse">'+reportRows(s).map(function(r){return '<tr><td style="border:1px solid #ccc;padding:6px 10px">'+esc(r[0])+'</td><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">'+esc(r[1])+'</td></tr>'}).join('')+'</table>'
+  +'<p style="color:#999;font-size:12px;margin-top:16px">Gegenereerd op '+new Date().toISOString().slice(0,10)+' — Road to Leon</p>';
+}
+function notifPrefs(){const d={master:true,weight:true,race:true,sleep:true,meal:true,goal:true,pr:true};const p=pget('notifPrefs',null);return p?Object.assign({},d,p):d}
 function genNotifs(){
+  const pf=notifPrefs();if(!pf.master)return [];
   const today=new Date().toISOString().slice(0,10);
   const out=[];
+  if(pf.pr){pget('prLog',[]).slice(-5).forEach(function(p){out.push({id:'pr'+p.d+p.num,t:'🏆 Nieuw PR: '+esc(p.num)+' — '+esc(p.time)+(p.course==='SC'?' (SC)':'')+' op '+p.d})});}
   const w=weights();const lastD=w.length?w[w.length-1].d:null;
   const ds=lastD?Math.floor((new Date(today+'T12:00:00')-new Date(lastD+'T12:00:00'))/86400000):null;
-  if(ds===null||ds>3)out.push({id:'w',t:'\u2696\ufe0f Gewicht '+(ds===null?'nog niet':'al '+ds+' dagen niet')+' gelogd \u2014 voeg je gewicht toe bij Voeding.'});
+  if(pf.weight&&(ds===null||ds>3))out.push({id:'w',t:'⚖️ Gewicht '+(ds===null?'nog niet':'al '+ds+' dagen niet')+' gelogd — voeg je gewicht toe bij Voeding.'});
   const nr=nextRace();
-  if(nr){const dd=Math.floor((new Date(nr.d+'T12:00:00')-new Date(today+'T12:00:00'))/86400000);if(dd>=0&&dd<=14)out.push({id:'r'+nr.d,t:'\ud83c\udfc6 '+esc(nr.w)+' over '+dd+' dag'+(dd===1?'':'en')+' ('+nr.d+') \u2014 nummer: '+esc(nr.n)+(nr.goal?' \u00b7 doel '+esc(nr.goal):'')});}
+  if(pf.race&&nr){const dd=Math.floor((new Date(nr.d+'T12:00:00')-new Date(today+'T12:00:00'))/86400000);if(dd>=0&&dd<=14)out.push({id:'r'+nr.d,t:'🏆 '+esc(nr.w)+' over '+dd+' dag'+(dd===1?'':'en')+' ('+nr.d+') — nummer: '+esc(nr.n)+(nr.goal?' · doel '+esc(nr.goal):'')});}
   const sl=sleepLog();const lastS=sl.length?sl[sl.length-1].d:null;
-  if(lastS!==today)out.push({id:'s',t:'\ud83d\ude34 Nog geen slaap/herstel gelogd voor '+(lastS||'vandaag')+'.'});
-  if(!(mealsLog()[today]||[]).length)out.push({id:'m',t:'\ud83c\udf7d\ufe0f Nog geen maaltijden gelogd vandaag.'});
-  goalsList().filter(function(g){return g.deadline&&g.deadline>=today}).slice(0,2).forEach(function(g){out.push({id:'g'+g.id,t:'\ud83c\udfaf Doel deadline nakend: '+esc(g.label)+' v\u00f3\u00f3r '+g.deadline+'.'});});
+  if(pf.sleep&&lastS!==today)out.push({id:'s',t:'😴 Nog geen slaap/herstel gelogd voor '+(lastS||'vandaag')+'.'});
+  if(pf.meal&&!(mealsLog()[today]||[]).length)out.push({id:'m',t:'🍽️ Nog geen maaltijden gelogd vandaag.'});
+  if(pf.goal){goalsList().filter(function(g){return g.deadline&&g.deadline>=today}).slice(0,2).forEach(function(g){out.push({id:'g'+g.id,t:'🎯 Doel deadline nakend: '+esc(g.label)+' vóór '+g.deadline+'.'});});}
   return out;
+}
+function notifsHtml(){
+  const read=notifsRead();
+  const all=genNotifs();
+  if(!all.length)return '<p class="muted" style="font-size:13px">Geen meldingen — alles loopt op schema! ✅</p>';
+  return '<div style="display:grid;gap:8px">'+all.map(function(n){
+    const seen=read[n.id+'@'+new Date().toISOString().slice(0,10)];
+    return '<div class="note" style="display:flex;gap:10px;align-items:center;'+(seen?'opacity:.45':'')+'"><span style="flex:1;font-size:13px">'+n.t+'</span><button class="miniBtn" data-notif="'+n.id+'">✓</button></div>';
+  }).join('')+'</div>';
+}
+function activityDays(){
+  const set={};
+  const add=function(d){if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d))set[d]=1};
+  const ml=mealsLog();Object.keys(ml).forEach(function(d){if((ml[d]||[]).length)add(d)});
+  swimLog().forEach(function(s){add(s.d)});
+  sleepLog().forEach(function(s){add(s.d)});
+  strengthLog().forEach(function(l){add(l.d)});
+  weights().forEach(function(x){add(x.d)});
+  return Object.keys(set).sort();
+}
+function streakCalc(){
+  const days=activityDays();if(!days.length)return {cur:0,best:0,days:0};
+  const set={};days.forEach(function(d){set[d]=1});
+  const today=new Date().toISOString().slice(0,10);
+  let cur=0;const d=new Date(today+'T12:00:00');
+  if(!set[today])d.setDate(d.getDate()-1);
+  while(set[d.toISOString().slice(0,10)]){cur++;d.setDate(d.getDate()-1)}
+  let best=0,run=0,prev=null;
+  days.forEach(function(x){const p=new Date(x+'T12:00:00');p.setDate(p.getDate()-1);const py=p.toISOString().slice(0,10);run=(prev===py)?run+1:1;best=Math.max(best,run);prev=x});
+  return {cur:cur,best:best,days:days.length};
+}
+function badgesCalc(){
+  const st=streakCalc();const prN=pget('prLog',[]).length;
+  const sw=swimLog();const vol=sw.reduce(function(a,s){return a+(Number(s.dist)||0)},0);
+  return [
+    {icon:'🔥',label:'3-dagen streak',got:st.best>=3},
+    {icon:'🔥',label:'7-dagen streak',got:st.best>=7},
+    {icon:'🔥',label:'14-dagen streak',got:st.best>=14},
+    {icon:'🔥',label:'30-dagen streak',got:st.best>=30},
+    {icon:'🏆',label:'Eerste PR',got:prN>=1},
+    {icon:'🏆',label:'5 PRs',got:prN>=5},
+    {icon:'🏊',label:'10 zwemsessies',got:sw.length>=10},
+    {icon:'🏊',label:'50 km gezwommen',got:vol>=50000},
+    {icon:'🍽️',label:'20 dagen alles gelogd',got:st.days>=20},
+    {icon:'😴',label:'7 nachten slaap',got:sleepLog().length>=7},
+    {icon:'💪',label:'5 krachtsessies',got:strengthLog().length>=5},
+    {icon:'⚖️',label:'5 wegingen',got:weights().length>=5}
+  ];
+}
+function streakHtml(){
+  const st=streakCalc();const bs=badgesCalc();
+  const got=bs.filter(function(b){return b.got});
+  return '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div style="text-align:center;flex:none"><div style="font:800 44px Manrope,sans-serif;color:var(--accent)">'+st.cur+'</div><div class="muted" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px">dag streak</div><div class="muted" style="font-size:11px;margin-top:2px">beste: '+st.best+' · '+st.days+' dagen actief</div></div>'
+  +'<div style="flex:1;min-width:220px;display:flex;flex-wrap:wrap;gap:7px">'+bs.map(function(b){return '<span class="pill" style="font-size:11px;'+(b.got?'border-color:var(--accent);color:var(--text)':'opacity:.45')+'" title="'+esc(b.label)+'">'+b.icon+' '+esc(b.label)+'</span>'}).join('')+'</div></div>'
+  +'<p class="muted" style="font-size:11px;margin:10px 0 0">'+got.length+' van '+bs.length+' badges behaald. Een dag telt als actief bij minstens één gelogde activiteit (eten, zwemmen, slaap, kracht of gewicht).</p>';
+}
+function prMoments(){
+  const h=histData().slice().sort(function(a,b){return (a.d||'').localeCompare(b.d||'')});
+  const best={};const out=[];
+  h.forEach(function(x){const t=parseTimeStr(x.t);if(!t)return;const k=x.num+'|'+(x.course||'LC');
+    if(best[k]===undefined||t<best[k]){out.push({num:x.num,course:x.course||'LC',d:x.d,t:x.t,prev:best[k]});best[k]=t;}});
+  return out.sort(function(a,b){return b.d.localeCompare(a.d)}).slice(0,12);
+}
+function prOverviewHtml(){
+  const prs=curPrs();
+  const rows=prs.map(function(p){
+    const flc=finaPts(p[0],p[1],'LC');const fsc=p[2]&&p[2]!=='—'?finaPts(p[0],p[2],'SC'):null;const rp=rudolphPts(p[0],p[1]);
+    return '<tr><td style="text-align:left"><b>'+esc(p[0])+'</b></td><td style="font-weight:800;color:var(--cyan)">'+esc(p[1])+'</td><td>'+esc(p[2]||'—')+'</td><td>'+(flc||'—')+'</td><td>'+(fsc===null?'—':fsc)+'</td><td>'+(rp===null?'—':rp.toFixed(1).replace('.',','))+'</td></tr>';
+  }).join('');
+  const moments=prMoments().map(function(m){
+    return '<tr><td>'+esc(m.d)+'</td><td style="text-align:left"><b>'+esc(m.num)+'</b></td><td>'+(m.course==='SC'?'<span class="pill" style="font-size:9px">SC</span>':'')+'</td><td style="font-weight:800;color:var(--cyan)">'+esc(m.t)+'</td><td class="muted">'+(m.prev?fmtTime(m.prev):'eerste')+'</td></tr>';
+  }).join('');
+  return '<div class="card"><h2>🏆 Pbests met punten ('+prs.length+')</h2>'
+  +(prs.length?'<table><tr><th style="text-align:left">Nummer</th><th>LC (50m)</th><th>SC (25m)</th><th>FINA LC</th><th>FINA SC</th><th>Rudolph</th></tr>'+rows+'</table>':'<p class="muted">Nog geen pbests.</p>')
+  +'</div><div class="card" style="margin-top:16px"><h2>📈 PR-momenten (automatisch uit historiek)</h2>'
+  +(moments?'<table><tr><th>Datum</th><th style="text-align:left">Nummer</th><th>Baan</th><th>Nieuw PR</th><th>Vorige</th></tr>'+moments+'</table>':'<p class="muted">Nog geen PR-momenten in de historiek.</p>')+'</div>';
 }
 const swimLog=function(){return pget('swims',[])};
 const strengthLog=function(){return pget('strengthLog',[])};
@@ -474,6 +584,7 @@ function autoSwimPR(entry){
     if(!cur||s<cur){
       prs[idx][col]=entry.time;pset('prs',prs);
       histPush({num:num,course:course,d:entry.d,t:entry.time});
+      const pl=pget('prLog',[]);pl.push({d:entry.d,num:num,time:entry.time,course:course});pset('prLog',pl);
       return {pr:true,num:num,time:entry.time};
     }
     return {pr:false};
@@ -482,6 +593,7 @@ function autoSwimPR(entry){
   const row=[num,'',''];row[course==='SC'?2:1]=entry.time;
   prs.push(row);pset('prs',prs);
   histPush({num:num,course:course,d:entry.d,t:entry.time});
+  const pl=pget('prLog',[]);pl.push({d:entry.d,num:num,time:entry.time,course:course});pset('prLog',pl);
   return {pr:true,num:num,time:entry.time};
 }
 function histPush(h){
@@ -685,9 +797,12 @@ const routes={
   +'<div class="card" style="margin-top:16px"><h2>Vandaag · '+day.d+'</h2>'+blocksHtml(day.blocks)+'</div>'
   +'<div class="grid twocol" style="margin-top:16px">'
   +'<div class="chartcard"><h2>⭐ Performance Score</h2>'+perfScoreHtml()+'</div>'
-  +'<div class="chartcard"><h2>📊 Weekrapport · week van '+weekKeyOf(today)+'</h2>'+weekReportHtml()+'</div>'
+  +'<div class="chartcard"><h2>📊 Rapport</h2>'+reportCardHtml()+'</div>'
   +'</div>'
-  +'<div class="card" style="margin-top:16px"><h2>🔔 Meldingen</h2>'+notifsHtml()+'</div>';
+  +'<div class="grid twocol" style="margin-top:16px">'
+  +'<div class="card"><h2>🔥 Streak & badges</h2>'+streakHtml()+'</div>'
+  +'<div class="card"><h2>🔔 Meldingen</h2>'+notifsHtml()+'</div>'
+  +'</div>';
  },
  nummer:function(){
   const list=progressFor(selNum||'');
@@ -901,7 +1016,11 @@ const routes={
   +'<button class="btn" id="profDel" style="background:#5a2430;border-color:#8e3a4d;color:#ffb9c4;margin-top:12px">🗑 Geselecteerde profielen verwijderen</button>'
   +'<div class="card" style="margin-top:16px"><h2>☁️ Cloud-sync (Supabase)</h2><p class="muted" style="font-size:12px" id="rtlCloudStatus">'+(rtlUser?('Ingelogd als '+esc(rtlUser.email||'')):'Niet ingelogd — log in met je LANE-account om RTL-profielen te syncen.')+'</p>'
   +(rtlUser?'<div style="display:flex;gap:9px"><button class="btn primary" id="rtlSync">🔄 Nu syncen</button><button class="btn" id="rtlLogout">Uitloggen</button></div>':'<div class="inputrow" style="grid-template-columns:1fr 1fr"><div class="field">E-mail<input id="rtlEmail" type="email"></div><div class="field">Wachtwoord<input id="rtlPass" type="password"></div></div><button class="btn primary" id="rtlLogin">Inloggen & syncen</button>')+'</div>'
-  +'<p class="muted" style="font-size:12px;margin-top:10px">Verwijderen is definitief; data van het profiel (maaltijden, gewicht, paces, week) gaat ook weg.</p></div>';
+  +'<p class="muted" style="font-size:12px;margin-top:10px">Verwijderen is definitief; data van het profiel (maaltijden, gewicht, paces, week) gaat ook weg.</p></div>'
+  +'<div class="card" style="margin-top:16px"><h2>🔔 Meldingen</h2><p class="muted" style="font-size:12px;margin-bottom:10px">Kies welke meldingen je op het dashboard ziet.</p>'
+  +(function(){const pf=notifPrefs();const items=[['master','Alle meldingen aan/uit'],['pr','🏆 Nieuwe PR'],['weight','⚖️ Gewicht niet gelogd'],['race','🏆 Komende wedstrijd'],['sleep','😴 Slaap niet gelogd'],['meal','🍽️ Maaltijden niet gelogd'],['goal','🎯 Doel deadline nakend']];
+    return items.map(function(it){return '<div class="task"><input type="checkbox" data-npref="'+it[0]+'" '+(pf[it[0]]?'checked':'')+'><div style="flex:1"><div class="itemtitle" style="font-size:13px">'+it[1]+'</div></div></div>'}).join('');})()
+  +'</div>';
  },
  tijden:function(){
   const prs=curPrs();
@@ -911,6 +1030,7 @@ const routes={
   return head('Wedstrijdtimes · '+esc(profName()),'Pbests','Voeg je tijden toe of verwijder ze per profiel')
   +'<div class="card"><h2>Pbest toevoegen</h2><div class="inputrow" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:8px"><div class="field">Nummer<input id="prN" placeholder="bv. 100m vrije slag" maxlength="60"></div><div class="field">50m bad (LC)<input id="prLC" placeholder="53.88"></div><div class="field">25m bad (SC)<input id="prSC" placeholder="53.58"></div></div><button class="btn primary" id="prAdd">+ Pbest toevoegen</button></div>'
   +'<div class="card" style="margin-top:16px"><h2>Overzicht pbests ('+prs.length+')</h2>'+rows+'</div>'
+  +prOverviewHtml()
   +raceCard();
  },
  lactaat:function(){
@@ -1126,6 +1246,7 @@ function bind(){
         const cur=parseTimeStr(prs[idx][1]);
         if(!cur||secs<cur){isPR=true;prs[idx][1]=t;pset('prs',prs);}
       }
+      if(isPR){const pl=pget('prLog',[]);pl.push({d:races[i].res.at,num:races[i].n,time:t,course:'LC'});pset('prLog',pl);}
       render();
       if(isPR)confetti();
     };
@@ -1157,6 +1278,9 @@ function bind(){
     const sy=document.getElementById('rtlSync');
     if(sy)sy.onclick=function(){rtlStatus('Bezig met syncen…');rtlPush().then(function(){return rtlPull()}).then(function(){rtlStatus('Gesynchroniseerd ✓')})};
 
+    document.querySelectorAll('[data-npref]').forEach(function(c){
+      c.onchange=function(){const p=notifPrefs();p[c.dataset.npref]=c.checked;pset('notifPrefs',p);};
+    });
     const del=document.getElementById('profDel');
     if(del)del.onclick=function(){
       const ids=[...document.querySelectorAll('[data-prof]:checked')].map(function(c){return c.dataset.prof});
@@ -1176,10 +1300,21 @@ function bind(){
         const r=notifsRead();r[b.dataset.notif+'@'+new Date().toISOString().slice(0,10)]=1;pset('notifsRead',r);render();
       };
     });
+    document.querySelectorAll('[data-period]').forEach(function(b){
+      b.onclick=function(){repPeriod=b.dataset.period;render();};
+    });
     const ce=document.getElementById('csvExport');
     if(ce)ce.onclick=function(){
-      const blob=new Blob(['\ufeff'+weekReportCsv()],{type:'text/csv;charset=utf-8'});
-      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rtl-weekrapport-'+weekKeyOf(new Date().toISOString().slice(0,10))+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+      const blob=new Blob(['\ufeff'+reportCsv(repPeriod)],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rtl-rapport-'+repPeriod+'-'+periodStats(repPeriod).start+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    };
+    const pp=document.getElementById('repPrint');
+    if(pp)pp.onclick=function(){
+      const w2=window.open('','_blank','width=760,height=900');
+      if(!w2){alert('Popup geblokkeerd — sta pop-ups toe om te printen/PDF.');return}
+      w2.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>RTL rapport '+esc(periodStats(repPeriod).label)+'</title><style>body{font-family:Inter,system-ui,sans-serif;background:#fff;color:#111;padding:28px;max-width:720px;margin:0 auto}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left;font-size:13px}th{background:#f3f4f6}</style></head><body>'+reportPrintHtml(repPeriod)+'</body></html>');
+      w2.document.close();
+      setTimeout(function(){w2.focus();w2.print();},400);
     };
   }
   if(current==='herstel'){
