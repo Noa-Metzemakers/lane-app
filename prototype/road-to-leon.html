@@ -111,6 +111,29 @@ td input{width:64px;background:#0d1728;border:1px solid #34445d;color:#f2f6ff;bo
 @keyframes lanePulse{0%,100%{box-shadow:0 12px 38px #0004,0 0 0 0 rgba(86,228,219,.55)}50%{box-shadow:0 12px 38px #0004,0 0 0 14px rgba(86,228,219,0)}}
 @keyframes btnGlow{0%,100%{box-shadow:0 0 0 0 rgba(120,240,230,.7)}50%{box-shadow:0 0 0 8px rgba(120,240,230,0)}}
 #rtlApplyUpdate{animation:btnGlow 1.2s ease-in-out infinite;font-weight:800}
+/* greeting card */
+.greetCard{background:linear-gradient(135deg,#1b2b4a,#142034);border:1px solid #2c3b56;border-radius:20px;padding:18px 22px;margin-bottom:16px;cursor:pointer;transition:all .5s cubic-bezier(.22,1,.36,1);overflow:hidden;position:relative}
+.greetCard:hover{transform:scale(1.02)}
+.greetCard.full{position:fixed;inset:0;z-index:99999;border-radius:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transform:none;background:linear-gradient(135deg,#16233c,#0b1220);animation:greetIn .5s cubic-bezier(.22,1,.36,1)}
+@keyframes greetIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.greetCard .hi{font:800 22px 'Outfit',sans-serif}
+.greetCard.full .hi{font-size:52px}
+.greetCard .sub{color:var(--muted);font-size:13px}
+.greetCard.full .sub{font-size:18px}
+.greetClose{position:absolute;top:18px;right:18px;display:none}
+.greetCard.full .greetClose{display:block}
+/* update check animatie */
+.updCheck{width:16px;height:16px}
+.updCheck path{stroke:#06252b;stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:24;stroke-dashoffset:24;animation:drawCheck .45s ease forwards}
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+/* login modal animaties */
+.modaloverlay{animation:fadeIn .25s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{animation:popIn .35s cubic-bezier(.22,1,.36,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal input:focus{border-color:var(--cyan)!important;box-shadow:0 0 0 3px rgba(86,228,219,.25);transition:all .2s ease}
+.modal .btn.primary{transition:transform .15s ease,box-shadow .15s ease}
+.modal .btn.primary:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(86,228,219,.35)}
 .mobileNav{display:none}
 .backLane{display:none}
 @media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.inputrow{grid-template-columns:repeat(2,1fr)}}
@@ -262,6 +285,20 @@ function scoreRing(pct,label,val){
   return '<div style="text-align:center"><svg viewBox="0 0 130 130" style="width:130px;height:130px"><circle cx="65" cy="65" r="'+r+'" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="12"/><circle cx="65" cy="65" r="'+r+'" fill="none" stroke="#56e4db" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'" transform="rotate(-90 65 65)"/><text x="65" y="62" text-anchor="middle" fill="#e8edfb" font-size="24" font-weight="800">'+val+'</text><text x="65" y="82" text-anchor="middle" fill="#92a1be" font-size="10">'+label+'</text></svg></div>';
 }
 function cmpBar(label,v,max,color){const pct=max?Math.min(100,v/max*100):0;return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+label+'</span><b>'+v+'</b></div><div style="height:9px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:'+pct+'%;border-radius:20px;background:'+color+'"></div></div></div>'}
+function greetKey(){return (document.documentElement.dataset.app||'app')+'_greet'}
+function greetingCard(name){
+  const today=new Date().toISOString().slice(0,10);
+  let seen=null;try{seen=localStorage.getItem(greetKey())}catch(e){}
+  if(seen===today)return '';
+  return '<div class="greetCard" id="greetCard"><div class="hi">👋 Hello '+esc(name)+'!</div><div class="sub">Fijne dag — hover of klik voor het volle scherm</div><button class="btn greetClose" id="greetClose">✕ Sluiten</button></div>';
+}
+function bindGreet(name){
+  const c=document.getElementById('greetCard');if(!c)return;
+  const open=function(){c.classList.add('full');c.querySelector('.sub').textContent='Vandaag · '+new Date().toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'});try{localStorage.setItem(greetKey(),new Date().toISOString().slice(0,10))}catch(e){}};
+  c.addEventListener('mouseenter',function(){if(!c.classList.contains('full'))open()});
+  c.addEventListener('click',function(e){if(e.target.id!=='greetClose')open()});
+  const x=document.getElementById('greetClose');if(x)x.onclick=function(e){e.stopPropagation();c.classList.remove('full')};
+}
 function fmtTime(sec){const m=Math.floor(sec/60),r=sec-m*60;return (m?m+':':'')+r.toFixed(2).replace('.',',').padStart(m?5:4,'0')}
 function progressFor(num){
   const n=num.toLowerCase();
@@ -392,6 +429,7 @@ const routes={
   const tk=mealTotals(mealsLog()[today]||[]);
   const kcalBars=MEALS.map(function(m,i){const on=(mealsLog()[today]||[]).indexOf(i)>=0;return '<div class="bar '+(on?'hot':'')+' pt" data-tip="<b>'+esc(m.n)+'</b><br>'+m.k+' kcal · '+m.p+' g eiwit" style="height:'+Math.max(6,m.k/950*64)+'px"><span>'+m.k+'</span></div>'}).join('');
   return head('Road to Leon · '+esc(profName()),'Dag '+day.d+' — let\'s go',(len?len+' cm · ':'')+(last.w!=='—'?last.w+' kg · doel 72 kg':'')+' lactaattest 30/10/2026')
+  +greetingCard(profName())
   +raceModeCard()
   +'<div class="bento">'
   +'<div class="kpi c1"><div class="lab">Gewicht</div><div class="val">'+last.w+' kg</div><div class="sub">doel 72 kg · +7 kg spiermassa</div></div>'
@@ -770,7 +808,7 @@ function render(){
   sel.innerHTML=profiles().map(function(p){return '<option value="'+p.id+'" '+(p.id===activeProf()?'selected':'')+'>'+esc(p.name)+'</option>'}).join('');
   document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
   document.querySelectorAll('#mobileNav button').forEach(function(b){b.classList.toggle('active',b.dataset.r===current)});
-  document.getElementById('main').innerHTML=routes[current]();document.querySelectorAll('.charttip').forEach(function(t){t.style.display='none'});rtlBindHover();rtlRowTip();
+  document.getElementById('main').innerHTML=routes[current]();document.documentElement.dataset.app='rtl';bindGreet(profName());document.querySelectorAll('.charttip').forEach(function(t){t.style.display='none'});rtlBindHover();rtlRowTip();
   bind();
 }
 
@@ -806,7 +844,7 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',function(){location.reload()});
 }
 function showRtlUpdate(w){waitingSW=w;document.getElementById('rtlUpdateNotice').hidden=false}
-document.getElementById('rtlApplyUpdate').onclick=function(){if(waitingSW)waitingSW.postMessage({type:'SKIP_WAITING'})};
+document.getElementById('rtlApplyUpdate').onclick=function(){const b=document.getElementById('rtlApplyUpdate');b.innerHTML='<svg class="updCheck" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg>';if(waitingSW)waitingSW.postMessage({type:'SKIP_WAITING'})};
 document.getElementById('rtlDismissUpdate').onclick=function(){document.getElementById('rtlUpdateNotice').hidden=true};
 </script>
 </body>
