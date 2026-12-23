@@ -1375,6 +1375,7 @@ render();rtlCloudInit();
 function rtlGlassCursor(){document.addEventListener('mousemove',function(e){var t=e.target&&e.target.closest?e.target.closest('.btn,.miniBtn,.pill,.l28-btn,.zonebtn,.chip,.l28-tag,.laneBadge,.card,.kpi,.chartcard,.day,.l28-card,.l28-day,.note,.rowitem,.scheduleitem,.task,.tile'):null;if(!t)return;var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')},true)}rtlGlassCursor();
 if('serviceWorker' in navigator){
   let waitingSW=null;
+  fetch('sw.js?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/rtl-shell-v[\d.]+/);if(m)try{localStorage.setItem('lane_rtl_sw_seen',m[0])}catch(e){}}).catch(function(){});
   navigator.serviceWorker.register('sw.js').then(function(reg){
     if(reg.waiting)showRtlUpdate(reg.waiting);
     reg.addEventListener('updatefound',function(){const w=reg.installing;w.addEventListener('statechange',function(){if(w.state==='installed'&&navigator.serviceWorker.controller)showRtlUpdate(w)})});
